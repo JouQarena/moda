@@ -1,0 +1,5 @@
+// Bilingual field helpers (Arabic primary)
+export const loc = (name, title, type = 'string', opts = {}) => ({ name, title, type: 'object', fields: [{ name: 'ar', title: 'العربية', type, ...opts, validation: (R) => R.required() }, { name: 'en', title: 'English', type, ...opts }], options: { collapsible: true, collapsed: false } })
+export const locBlocks = (name, title) => ({ name, title, type: 'object', fields: [{ name: 'ar', title: 'العربية', type: 'array', of: [{ type: 'block' }, { type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string' }] }] }, { name: 'en', title: 'English', type: 'array', of: [{ type: 'block' }, { type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string' }] }] }] })
+export const img = (name = 'image', title = 'Image') => ({ name, title, type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string', title: 'Alt text' }] })
+export const seo = { name: 'seo', title: 'SEO', type: 'object', options: { collapsible: true, collapsed: true }, fields: [{ name: 'title', type: 'string' }, { name: 'description', type: 'text', rows: 2 }, img('ogImage', 'Open Graph image')] }

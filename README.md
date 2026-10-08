@@ -1,0 +1,90 @@
+# Moda Sweets · مودا شوكليت
+
+Luxury bilingual (AR/EN, RTL/LTR) chocolate e-commerce prototype — React 18 + Vite + Tailwind CSS.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static build in /dist → deploy to Vercel / Netlify
+```
+
+## Structure
+- `src/data.js` – products, fillings, box sizes, offers, coupons, blog (mirrors `cms/schemas` for Sanity)
+- `src/store.jsx` – language, cart, wishlist, user, orders (localStorage)
+- `src/components/` – Layout (header, cart drawer, footer, WhatsApp FAB), UI primitives
+- `src/pages/` – Home, Shop, Product, GiftBuilder, Cart, Checkout, Offers, About, Blog, Contact, Account, Track, Policies
+
+## Production integration points
+| Feature | Where | Suggested service |
+|---|---|---|
+| CMS | `src/data.js` | Sanity (schema in `cms/schemas`) |
+| Payments (Visa / wallets) | `Checkout.jsx › submit` | Paymob / Fawry / Kashier |
+| Email + SMS notifications | `store.jsx › placeOrder` | Resend + Twilio / Victory Link |
+| Auth & orders | `Login`, `Account` | Supabase / NextAuth |
+| Analytics | `index.html` (gtag snippet) | Google Analytics 4 |
+| Instagram feed | `Home.jsx` | Behold.so / IG Graph API |
+
+Edit `CONTACT.whatsapp` in `src/data.js` with the real number. Demo coupons: MODA10, DAILY20, RAMADAN15, EID10.
+
+## Phase 3 — Cart, checkout & payments
+`npm run dev` now starts **both** the API (`server/`, port 8787) and Vite (5173, proxies `/api`).
+
+- **Pricing rules** – `src/lib/pricing.js`, shared by browser + server (server recomputes from catalogue; client prices are never trusted).
+  Cairo-only areas with per-area fee/ETA · free delivery when total after discount ≥ 1000 EGP.
+- **Coupons** – percent / fixed / free-shipping, min order, expiry, first-order-only (checked by phone server-side).
+  Demo: `MODA10` (first order) · `DAILY20` (min 80) · `RAMADAN15` (min 300) · `EID10` (min 200) · `SAVE50` (min 500) · `FREESHIP` (min 300).
+- **API** – `POST /api/quote`, `POST /api/coupons/validate`, `POST /api/orders`, `GET /api/orders/:id`, `GET /api/orders?userId=`,
+  `POST /api/orders/:id/retry`, `POST /api/payments/paymob/webhook`, `GET /api/payments/paymob/return`, `POST /api/payments/mock/complete`.
+- **Paymob** – `server/paymob.js`. No `PAYMOB_API_KEY` → **mock mode** (`/#/pay/mock/:id` simulates success/decline).
+  Copy `.env.example` → `.env` with Paymob *test* keys for the real sandbox; set the two callback URLs in the Paymob dashboard. HMAC-SHA512 verified.
+- **Orders** stored in `server/db/orders.json` (swap for Postgres/Supabase). Notifications in `server/notify.js` (Resend + SMS webhook).
+
+## Phase 5 — Auth, account & notifications
+Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names and session shape, and an httpOnly session cookie.
+- Ways to sign in: **email + password** (passwords hashed with scrypt), **phone + SMS code** (6 digits, valid 5 min, max 5 tries, rate-limited) and **Google**. Google uses a test login in development until `GOOGLE_CLIENT_ID` is set.
+- After sign-in, earlier guest orders with the same verified phone or email are added to the account. The guest wishlist is merged into the account's.
+- An order's full details are only shown to its owner or to someone with the link from the confirmation message (which carries a private key). Anyone else sees the status timeline only.
+- Account area at `/#/account`: overview, orders (with status timeline and "order again"), wishlist, addresses (Cairo only, one default) and profile (notification settings, password, notification history).
+- Notifications in `server/notify/`:
+  - Bilingual email and SMS templates.
+  - Email is sent through Resend, or saved to a local outbox in development.
+  - SMS goes through Twilio or any local gateway via a webhook, or is printed to the log in development.
+  - Each send retries up to 3 times, every attempt is recorded, and the customer's preferences are respected.
+- Staff console at `/#/admin` (header `x-admin-token`): move an order to its next status, which sends email + SMS, and preview the emails.
+
+## Phase 6 — Content pages (Sanity)
+- Studio: `cms/` (schemas: offer, bundle, post, policy, about, settings, product). `cd cms && npm i && npx sanity dev`.
+- Content layer `src/lib/content.js` — GROQ over Sanity CDN when `VITE_SANITY_PROJECT_ID` is set, else local seed (`src/content/seed.js`). Same shapes either way.
+- Import seed into Sanity: `node cms/seed-export.js > seed.ndjson && cd cms && npx sanity dataset import ../seed.ndjson production`.
+- Bundles are priced server-side from the CMS (`catalog.bundles`), so client prices can't be spoofed; `freeDelivery` bundles zero the shipping.
+- Pages: Offers (daily countdown to Cairo midnight, one-tap coupon apply, Ramadan/Eid bundles), About, Blog list (featured + categories + search) and post (Portable Text, recipe card, TOC, JSON-LD, related), Contact (validated form → `POST /api/contact` → staff email; honeypot + rate limit; WhatsApp, Maps embed, socials), Policies (returns / terms / privacy with TOC).
+
+## Phase 7 — Admin dashboard (`/#/admin`)
+
+**Sign in:** dev default `admin@modasweets.com` / `ModaAdmin#2026`. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for production, then change the password from the sidebar.
+
+**Modules:** Dashboard (today's revenue, pending orders, low stock, 30-day chart) · Orders (filters, CSV export, status changes, printable prep slip including gift-box contents) · Products (CRUD, images, stock, visibility) · Gift box (sizes, prices, fillings) · Coupons · Shipping (areas, fees, free-delivery threshold) · Offers and bundles · Reviews (moderation) · Customers (accounts and guests) · Blog · Admin users · Audit log.
+
+**Roles:** `admin` has full access. `staff` can only use Orders, and cannot reopen an order that is delivered or cancelled.
+
+**Security:**
+- Separate HttpOnly cookie (`moda.admin`, Path `/api/admin`, SameSite Strict, 12h).
+- Every admin route checks the role on the server. Unauthenticated requests get a 404.
+- Writes require a CSRF token and a matching Origin.
+- Login is rate-limited (per IP and per email).
+- Inputs are validated server-side.
+- Uploads are checked by magic bytes and limited to 4MB.
+- CSV cells are protected against formula injection.
+
+**Audit log:** records every create, edit and delete, every status change, every price change (`*.price_change`), every sign-in and every export.
+
+**Order flow:**
+- Cash on delivery starts as `new`; online payments start as `pending_payment` and become `new` once paid.
+- Admin moves the order through `confirmed → preparing → out_for_delivery → delivered`.
+- Each step emails/SMSes the customer and appears on their tracking timeline.
+- Stock is reserved when the order is placed and released if it is cancelled.
+
+**Storage:**
+- The live catalog is served from `GET /api/catalog`.
+- Edits are stored in `server/db/*.json`, seeded from code on the first run.
+- Uploads go to `server/uploads` and are served at `/uploads/*`.
