@@ -7,6 +7,8 @@ import * as seed from '../src/content/seed.js'
 import { setLocalSource } from '../src/lib/content.js'
 
 const SETTINGS_ID = 'store'
+const SITE_ID = 'site' // ONE record holding address & contact info (edited in /admin → Settings)
+const SITE_DEFAULT = { address: { ar: '', en: '' }, map: '', phone: '', whatsapp: '', email: '', social: { instagram: '', facebook: '', tiktok: '' }, hours: { ar: '', en: '' } }
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
 export function seedIfEmpty() {
@@ -24,9 +26,8 @@ export function seedIfEmpty() {
       fillings: FILLINGS.map((f) => ({ ...f, active: true })),
     })
   }
+  if (!db.find('settings', SITE_ID)) db.upsert('settings', { id: SITE_ID, ...clone(SITE_DEFAULT), updatedAt: null }) // empty until filled in by the admin — nothing fake is shown
   if (!db.all('coupons').length) for (const [code, c] of Object.entries(COUPONS)) db.upsert('coupons', { id: code, code, ...clone(c), active: true, used: 0, usageLimit: c.usageLimit || null })
-  if (!db.all('offers').length) seed.offers.forEach((o) => db.upsert('offers', { id: o._id, ...clone(o), active: true }))
-  if (!db.all('bundles').length) seed.bundles.forEach((b) => db.upsert('bundles', { id: b._id, ...clone(b) }))
   if (!db.all('posts').length) seed.posts.forEach((p) => db.upsert('posts', { id: 'post-' + p.slug, ...clone(p), published: true }))
   if (!db.all('reviews').length) {
     const r = [['signature-truffle', 'Nour', 5, 'رائعة جداً وطازجة!'], ['signature-truffle', 'Omar', 4, 'Great taste, beautiful packaging.'], ['praline-bonbon', 'Mai', 5, 'البرالين خطير 😍'], ['date-delight', 'Hassan', 5, 'أحلى تمر بالشوكولاتة في القاهرة']]
@@ -35,6 +36,11 @@ export function seedIfEmpty() {
 }
 
 export const settings = () => db.find('settings', SETTINGS_ID)
+export const siteSettings = () => { const { id, ...s } = db.find('settings', SITE_ID) || SITE_DEFAULT; return { ...clone(SITE_DEFAULT), ...s, social: { ...SITE_DEFAULT.social, ...(s.social || {}) } } }
+export const saveSiteSettings = (patch) => { const { id, ...s } = db.upsert('settings', { ...siteSettings(), ...patch, id: SITE_ID, updatedAt: new Date().toISOString() }); return s }
+// Offers managed in /admin; computeTotals (shared by server & browser) applies the live ones
+const offerFields = ({ id, title, description, image, discountType, value, products, categories, startsAt, endsAt, active }) => ({ id, title, description, image, discountType, value, products: products || [], categories: categories || [], startsAt, endsAt, active })
+export const liveOffers = () => db.filter('offers', (o) => o.active === true && o.discountType && live(o)).map(offerFields)
 export const saveSettings = (patch) => { const s = db.upsert('settings', { ...settings(), ...patch, id: SETTINGS_ID }); hydrate(); return s }
 
 const live = (x, now = Date.now()) => (!x.startsAt || new Date(x.startsAt) <= now) && (!x.endsAt || new Date(x.endsAt) > now)
@@ -44,12 +50,13 @@ export function hydrate() {
   const products = db.all('products').sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((p) => ({ ...p, img: p.images?.[0] || p.img }))
   setCatalog({ products, fillings: s.fillings, boxSizes: s.boxSizes })
   const coupons = Object.fromEntries(db.all('coupons').map((c) => [c.code, c]))
-  setPricing({ areas: s.areas, flatFee: s.flatFee, freeShip: s.freeShip, iceNote: s.iceNote, coupons })
+  setPricing({ areas: s.areas, flatFee: s.flatFee, freeShip: s.freeShip, iceNote: s.iceNote, coupons, offers: db.filter('offers', (o) => o.discountType).map(offerFields) })
 }
 
 // Content source for src/lib/content.js when Sanity is not configured
 setLocalSource({
-  offers: () => db.filter('offers', (o) => o.active !== false && live(o)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+  offers: () => liveOffers().sort((a, b) => String(a.endsAt || '9').localeCompare(String(b.endsAt || '9'))),
+  settings: () => siteSettings(),
   bundles: () => db.filter('bundles', (b) => b.active && live(b)),
   posts: () => db.filter('posts', (p) => p.published).sort((a, b) => String(b.publishedAt).localeCompare(a.publishedAt)).map(({ body, ...p }) => p),
   post: ({ slug }) => db.find('posts', (p) => p.slug === slug && p.published) || null,
@@ -61,6 +68,7 @@ export function publicCatalog() {
   return {
     products: db.all('products').filter((p) => p.visible !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .map(({ stock, ...p }) => ({ ...p, img: p.images?.[0] || p.img, inStock: stock == null || stock > 0, lowStock: stock != null && stock > 0 && stock <= (s.lowStock || 10) ? stock : null })),
+    site: siteSettings(), offers: db.filter('offers', (o) => o.active === true && o.discountType && (!o.endsAt || new Date(o.endsAt) > new Date())).map(offerFields), // incl. scheduled ones; computeTotals checks the dates
     fillings: s.fillings, boxSizes: s.boxSizes, shipping: { areas: s.areas.filter((a) => a.active !== false), flatFee: s.flatFee, freeShip: s.freeShip, iceNote: s.iceNote },
     reviewsSummary: Object.fromEntries(Object.entries(db.filter('reviews', (r) => r.status === 'approved').reduce((m, r) => ((m[r.productId] ||= []).push(r.stars), m), {})).map(([k, v]) => [k, { count: v.length, avg: Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 }])),
   }

@@ -3,7 +3,7 @@
 //  Providers: credentials (email+password) · phone OTP (SMS) · Google OAuth
 import crypto from 'node:crypto'
 import * as db from './db.js'
-import { body, cookies, cookie, isProd, PHONE, EMAIL, limited } from './http.js'
+import { body, cookies, cookie, isProd, PHONE, EMAIL, limited, clientIp } from './http.js'
 import { notify } from './notify/index.js'
 
 const env = process.env
@@ -16,14 +16,16 @@ export const hash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'
 export const verify = (pw, stored) => { const [, salt, h] = String(stored).split('$'); if (!salt) return false; const a = crypto.scryptSync(pw, salt, 64); const b = Buffer.from(h, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b) }
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
 
-export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email || null, phone: u.phone || null, image: u.image || null, prefs: u.prefs, providers: u.providers })
+// role: 'customer' (default) | 'staff' | 'admin' — only changeable by an admin or the ADMIN_EMAIL bootstrap, never via public endpoints
+export const roleOf = (u) => (u && ['admin', 'staff'].includes(u.role) ? u.role : 'customer')
+export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email || null, phone: u.phone || null, image: u.image || null, prefs: u.prefs, providers: u.providers, role: roleOf(u) })
 
 export function getSession(req) {
   const tok = cookies(req)[COOKIE]; if (!tok) return null
   const s = db.find('sessions', (x) => x.tokenHash === sha(tok))
   if (!s || new Date(s.expires) < new Date()) return null
   const user = db.find('users', s.userId); if (!user) return null
-  return { user: publicUser(user), expires: s.expires, _user: user }
+  return { user: publicUser(user), expires: s.expires, _user: user, _sid: s.id }
 }
 
 function startSession(user) {
@@ -31,13 +33,15 @@ function startSession(user) {
   const expires = new Date(Date.now() + MAX_AGE * 1000).toISOString()
   db.upsert('sessions', { id: db.uid('s_'), tokenHash: sha(token), userId: user.id, expires, createdAt: new Date().toISOString() })
   linkGuestOrders(user)
+  db.upsert('users', { ...db.find('users', user.id), lastLoginAt: new Date().toISOString() })
   return { 'Set-Cookie': cookie(COOKIE, token, MAX_AGE) }
 }
 // Attach previous guest orders placed with the same verified phone / email
 function linkGuestOrders(user) {
   for (const o of db.filter('orders', (o) => !o.userId && ((user.phoneVerified && o.customer.phone === user.phone) || (user.email && o.customer.email?.toLowerCase() === user.email)))) db.upsert('orders', { ...o, userId: user.id })
 }
-const newUser = (data) => db.upsert('users', { id: db.uid('u_'), createdAt: new Date().toISOString(), wishlist: [], addresses: [], prefs: { email: true, sms: true, marketing: false }, providers: [], ...data })
+// Public sign-up paths always create customers: `role` is forced AFTER the spread so no caller data can override it.
+const newUser = (data) => db.upsert('users', { id: db.uid('u_'), createdAt: new Date().toISOString(), wishlist: [], addresses: [], prefs: { email: true, sms: true, marketing: false }, providers: [], ...data, role: 'customer' })
 
 export const authRoutes = {
   // NextAuth-compatible: returns {} when signed out
@@ -63,9 +67,11 @@ export const authRoutes = {
 
   'POST /api/auth/signin/credentials': async (req) => {
     const b = await body(req); const email = String(b.email || '').trim().toLowerCase()
-    if (limited('login:' + email, 8, 15 * 60e3)) return [429, { error: 'too_many_attempts' }]
+    // Same limits & same generic error for every account (customer, staff or admin) — nothing reveals the role.
+    if (limited('login:' + email, 8, 15 * 60e3) || limited('loginip:' + clientIp(req), 20, 15 * 60e3)) return [429, { error: 'too_many_attempts' }]
     const user = db.find('users', (u) => u.email === email)
-    if (!user?.passwordHash || !verify(String(b.password || ''), user.passwordHash)) return [401, { error: 'CredentialsSignin' }]
+    if (!user?.passwordHash) { verify('x', 'scrypt$00$00'); return [401, { error: 'CredentialsSignin' }] }
+    if (!verify(String(b.password || ''), user.passwordHash)) return [401, { error: 'CredentialsSignin' }]
     return [200, { user: publicUser(user) }, startSession(user)]
   },
 
@@ -119,7 +125,8 @@ export const authRoutes = {
     let user = db.find('users', (u) => u.googleId === g.sub || u.email === email)
     user = user ? db.upsert('users', { ...user, googleId: g.sub, image: user.image || g.picture, providers: [...new Set([...user.providers, 'google'])] })
       : newUser({ name: g.name, email, image: g.picture, googleId: g.sub, providers: ['google'] })
-    return [302, null, { ...startSession(user), Location: '/#' + (c['moda.callback'] || '/account') }]
+    const cb = c['moda.callback'] && c['moda.callback'] !== '/account' ? c['moda.callback'] : roleOf(user) === 'customer' ? '/account' : '/admin'
+    return [302, null, { ...startSession(user), Location: '/#' + cb }]
   },
 
   'POST /api/auth/signout': (req) => {

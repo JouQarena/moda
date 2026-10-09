@@ -88,3 +88,9 @@ Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names 
 - The live catalog is served from `GET /api/catalog`.
 - Edits are stored in `server/db/*.json`, seeded from code on the first run.
 - Uploads go to `server/uploads` and are served at `/uploads/*`.
+
+## Update — Settings, admin-managed offers, single login, credits
+- **Admin → Settings** (`/admin/settings`, admin only, audited `site.update`): address AR/EN, Google Maps link or `lat,lng`, phone, WhatsApp, email, Instagram/Facebook/TikTok, hours AR/EN. One DB record (`settings` id `site`). Contact, footer, map, LocalBusiness JSON-LD, About and the WhatsApp button all read it; empty fields are hidden (address + map hidden until an address is set). Policies use `{email}` / `{whatsapp}` tokens filled from Settings.
+- **Offers** are managed only in `/admin/offers` (percent / fixed per unit / bundle price; products or categories; start/end; active). Only active in-range offers show on `/offers` and the homepage (section hidden when none). Discounts are computed server-side in `/api/quote` and at checkout (bundles first, then the best single discount per unit) and shown as “Offer discount”.
+- **One login** at `/login`: admin/staff → `/admin`, customers → `/account`. Signup is always `customer`. `/api/admin/*` returns 403 for non-team users. First admin: set `ADMIN_EMAIL` + `ADMIN_PASSWORD` env vars, then promote others from Admin → Users.
+- Footer credit text lives in `src/i18n/{ar,en}.json`.

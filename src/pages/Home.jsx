@@ -3,6 +3,10 @@ import { useStore } from '../store'
 import { useEffect, useState } from 'react'
 import { PRODUCTS, IMG, REVIEWS, CATEGORIES, INSTAGRAM } from '../data'
 import { Img, Reveal, SectionHead, ProductCard, Stars } from '../components/ui'
+import { useContent } from '../lib/useContent'
+import { getOffers } from '../lib/content'
+import { OfferCard } from './Content'
+import { SITE } from '../lib/site'
 
 export default function Home() {
   const { t } = useStore()
@@ -84,6 +88,8 @@ export default function Home() {
         ))}
       </section>
 
+      <HomeOffers />
+
       {/* REVIEWS */}
       <section className="container-x py-14">
         <SectionHead eyebrow={t('آراء العملاء', 'Testimonials')} title={t('ماذا يقول عملاؤنا', 'Loved by our customers')} />
@@ -96,10 +102,10 @@ export default function Home() {
         {/* Mock feed — swap INSTAGRAM in data.js for Instagram Graph API / Behold.so response */}
         <div className="grid grid-cols-3 md:grid-cols-6">
           {INSTAGRAM.map((p) => (
-            <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="relative group aspect-square overflow-hidden"><Img src={p.img} alt={t(p.caption)} className="w-full h-full group-hover:scale-110 transition duration-700" /><span className="absolute inset-0 bg-choco/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-cream text-xs gap-1 p-2 text-center"><b className="text-base">♥ {p.likes}</b><span className="line-clamp-2">{t(p.caption)}</span></span></a>
+            <a key={p.id} href={SITE.social.instagram || undefined} target="_blank" rel="noreferrer" className="relative group aspect-square overflow-hidden"><Img src={p.img} alt={t(p.caption)} className="w-full h-full group-hover:scale-110 transition duration-700" /><span className="absolute inset-0 bg-choco/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-cream text-xs gap-1 p-2 text-center"><b className="text-base">♥ {p.likes}</b><span className="line-clamp-2">{t(p.caption)}</span></span></a>
           ))}
         </div>
-        <div className="text-center mt-8"><a href="https://instagram.com/modasweets" target="_blank" rel="noreferrer" className="btn-outline">@modasweets</a></div>
+        {SITE.social.instagram && <div className="text-center mt-8"><a href={SITE.social.instagram} target="_blank" rel="noreferrer" className="btn-outline">{t('تابعونا على إنستجرام', 'Follow us on Instagram')}</a></div>}
       </section>
     </>
   )
@@ -126,4 +132,13 @@ function ReviewsCarousel() {
       <div className="flex justify-center gap-2 mt-6">{REVIEWS.map((_, k) => <button key={k} onClick={() => setI(k)} aria-label={`review ${k + 1}`} className={`h-2 rounded-full transition-all ${k === i ? 'w-8 bg-gold' : 'w-2 bg-choco/20'}`} />)}</div>
     </div>
   )
+}
+
+// Live admin-managed offers; the whole section is hidden when none are active
+function HomeOffers() {
+  const { t } = useStore(); const { data } = useContent(getOffers)
+  if (!data?.length) return null
+  return <section className="container-x py-14"><SectionHead eyebrow={t('لفترة محدودة', 'Limited time')} title={t('العروض', 'Offers')} />
+    <div className="grid md:grid-cols-3 gap-6">{data.slice(0, 3).map((o, i) => <Reveal key={o.id} delay={i * 100}><OfferCard o={o} /></Reveal>)}</div>
+    {data.length > 3 && <div className="text-center mt-8"><Link to="/offers" className="btn-outline">{t('كل العروض', 'All offers')}</Link></div>}</section>
 }

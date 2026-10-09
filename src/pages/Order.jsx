@@ -62,6 +62,7 @@ export function OrderDone() {
         <div className="divide-y divide-choco/10 mt-6">{o.totals.lines.map((l, i) => <div key={i} className="flex gap-3 items-center py-3"><Img src={itemImg(l)} alt="" className="w-12 h-12 rounded-lg" /><span className="flex-1 text-sm">{l.qty}× {itemName(l, t)}{l.custom?.slots && <span className="block text-[11px] text-ink/50">{summary(l.custom.slots, lang)}{l.custom.message && ` · 💌 “${l.custom.message}”`}</span>}</span><span className="text-sm">{egp(l.unit * l.qty, lang)}</span></div>)}</div>
         <div className="text-sm space-y-2 border-t border-choco/10 pt-4">
           <div className="flex justify-between"><span>{t('المجموع الفرعي', 'Subtotal')}</span><span>{egp(o.totals.subtotal, lang)}</span></div>
+          {o.totals.offerDiscount > 0 && <div className="flex justify-between text-green-700"><span>{t('خصم العروض', 'Offer discount')}</span><span>−{egp(o.totals.offerDiscount, lang)}</span></div>}
           {o.totals.discount > 0 && <div className="flex justify-between text-green-700"><span>{t('خصم', 'Discount')} ({o.totals.coupon})</span><span>−{egp(o.totals.discount, lang)}</span></div>}
           <div className="flex justify-between"><span>{t('التوصيل', 'Delivery')} · {t(o.totals.area)}</span><span>{o.totals.shipping ? egp(o.totals.shipping, lang) : t('مجاني', 'Free')}</span></div>
           <div className="flex justify-between font-semibold text-lg text-choco"><span>{t('الإجمالي', 'Total')}</span><span>{egp(o.totals.total, lang)}</span></div>

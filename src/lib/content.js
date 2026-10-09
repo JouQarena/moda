@@ -22,7 +22,7 @@ export const setLocalSource = (src) => { localSource = src }
 const isBrowser = typeof window !== 'undefined'
 async function local(key, params) {
   if (localSource?.[key]) return localSource[key](params || {})
-  if (isBrowser && ['offers', 'bundles', 'posts', 'post'].includes(key)) { const r = await fetch(`/api/content/${key}${params?.slug ? '?slug=' + encodeURIComponent(params.slug) : ''}`); if (r.ok) return (await r.json()).data }
+  if (isBrowser && ['offers', 'bundles', 'posts', 'post', 'settings'].includes(key)) { const r = await fetch(`/api/content/${key}${params?.slug ? '?slug=' + encodeURIComponent(params.slug) : ''}`); if (r.ok) return (await r.json()).data }
   return null
 }
 const cache = new Map()
@@ -36,11 +36,13 @@ async function load(key, query, params, fallback, ttl = isBrowser ? 60e3 : 0) {
   cache.set(k, { v, t: now() }); return v
 }
 
-export const getOffers = () => load('offers', Q.offers, null, () => seed.offers.filter(live))
+// Offers & site settings are always managed in /admin (our DB) — never Sanity or hardcoded seed.
+async function dbOnly(key) { const k = 'db:' + key; const hit = cache.get(k); if (hit && now() - hit.t < (isBrowser ? 60e3 : 0)) return hit.v; let v = null; try { v = await local(key) } catch {} ; cache.set(k, { v, t: now() }); return v }
+export const getOffers = async () => (await dbOnly('offers')) || []
 export const getBundles = () => load('bundles', Q.bundles, null, () => seed.bundles.filter((b) => b.active && live(b)))
 export const getPosts = () => load('posts', Q.posts, null, () => seed.posts.map(({ body, ...p }) => p))
 export const getPost = (slug) => load('post', Q.post, { slug }, () => seed.posts.find((p) => p.slug === slug) || null)
 export const getPolicy = (slug) => load('policy', Q.policy, { slug }, () => seed.policies.find((p) => p.slug === slug) || null)
 export const getAbout = () => load('about', Q.about, null, () => seed.about)
-export const getSettings = () => load('settings', Q.settings, null, () => seed.settings, 5 * 60e3)
+export const getSettings = () => dbOnly('settings')
 export const contentSource = sanityEnabled ? 'sanity' : 'seed'

@@ -22,7 +22,8 @@ export default function Login() {
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', code: '' })
   const [err, setErr] = useState(sp.get('error') || ''); const [fields, setFields] = useState({}); const [busy, setBusy] = useState(false)
   const [otpSent, setOtpSent] = useState(false); const [devCode, setDevCode] = useState(''); const [cool, setCool] = useState(0)
-  useEffect(() => { if (authReady && user) nav(next, { replace: true }) }, [user, authReady])
+  // Same login for everyone: staff/admin go to the dashboard, customers to their account (an explicit ?next= wins)
+  useEffect(() => { if (authReady && user) nav(sp.get('next') || (['admin', 'staff'].includes(user.role) ? '/admin' : '/account'), { replace: true }) }, [user, authReady])
   useEffect(() => { if (cool > 0) { const id = setTimeout(() => setCool(cool - 1), 1000); return () => clearTimeout(id) } }, [cool])
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setFields({ ...fields, [k]: null }); setErr('') }
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn() } catch (e) { setErr(e.data?.error || 'network'); setFields(e.data?.fields || {}) } finally { setBusy(false) } }

@@ -49,6 +49,8 @@ export function Summary({ phone, showItems = false }) {
       {err && <p className="text-xs text-red-700">{couponMsg(err, t)}</p>}
       {!showItems && <div><p className="text-xs text-ink/50 mb-1">{t('احسب التوصيل', 'Estimate delivery')}</p><AreaSelect value={areaId} onChange={setAreaId} className="!py-2" /></div>}
       {row(t('المجموع الفرعي', 'Subtotal'), egp(quote.subtotal, lang))}
+      {quote.offerDiscount > 0 && row(t('خصم العروض', 'Offer discount'), '−' + egp(quote.offerDiscount, lang), 'text-green-700')}
+      {quote.offerDiscount > 0 && quote.offers?.map((x) => <p key={x.id} className="text-[11px] text-green-700/80 -mt-2">✓ {t(x.title)}</p>)}
       {quote.discount > 0 && row(`${t('خصم', 'Discount')} (${quote.coupon})`, '−' + egp(quote.discount, lang), 'text-green-700')}
       {row(t('التوصيل', 'Delivery'), !areaId ? <span className="text-ink/40">{t('اختر المنطقة', 'Select area')}</span> : quote.shipping ? egp(quote.shipping, lang) : <span className="text-green-700">{t('مجاني', 'Free')}</span>)}
       {quote.remainingForFree > 0 && <p className="text-[11px] text-gold">{t(`أضف ${quote.remainingForFree} ج.م للتوصيل المجاني`, `Add ${quote.remainingForFree} EGP for free delivery`)}</p>}

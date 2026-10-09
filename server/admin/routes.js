@@ -9,7 +9,7 @@ import { guard, ROLES, publicAdmin, strongPassword } from './auth.js'
 import { hash } from '../auth.js'
 import { S, v, bad } from './validate.js'
 import { audit } from './audit.js'
-import { settings, saveSettings, hydrate, adjustStock } from '../catalog.js'
+import { settings, saveSettings, hydrate, adjustStock, siteSettings, saveSiteSettings } from '../catalog.js'
 import { CATEGORIES } from '../../src/data.js'
 import { sanityEnabled } from '../../src/lib/sanity.js'
 import { publicOrder } from '../account.js'
@@ -42,7 +42,19 @@ const productSchema = {
   badge: S.loc({ max: 20, req: false }), order: S.num({ min: 0, max: 9999, int: true }),
 }
 const couponSchema = { code: S.str({ req: true, min: 3, max: 20, re: /^[A-Z0-9_-]+$/ }), type: S.oneOf(['percent', 'fixed', 'freeship']), value: S.num({ min: 0, max: 100000 }), min: S.num({ min: 0, max: 100000 }), expires: S.str({ max: 10, re: /^\d{4}-\d{2}-\d{2}$/ }), usageLimit: S.num({ min: 1, max: 1e6, int: true }), firstOrder: S.bool(), active: S.bool(), label: S.loc({ max: 60, req: false }) }
-const offerSchema = { kind: S.oneOf(['daily', 'flash', 'seasonal']), season: S.oneOf(['ramadan', 'eid', 'valentine', 'mothers-day', 'other'], { req: false }), tag: S.loc({ max: 40 }), title: S.loc({ max: 100 }), subtitle: S.loc({ max: 240, req: false, text: true }), image: S.url(), couponCode: S.str({ max: 20, re: /^[A-Z0-9_-]*$/ }), discountLabel: S.str({ max: 20 }), products: S.arr(S.str({ max: 60 }), { max: 20 }), repeatsDaily: S.bool(), startsAt: S.date(), endsAt: S.date(), order: S.num({ min: 0, max: 999, int: true }), active: S.bool() }
+const CAT_IDS = CATEGORIES.map((c) => c.id).filter((c) => c !== 'all')
+const offerSchema = { title: S.loc({ max: 100 }), description: S.loc({ max: 400, req: false, text: true }), image: S.url(), discountType: S.oneOf(['percent', 'fixed', 'bundle']), value: S.num({ min: 0, max: 100000, req: true }),
+  products: S.arr(S.str({ req: true, max: 60 }), { max: 50 }), categories: S.arr(S.oneOf(CAT_IDS), { max: 10 }), startsAt: S.date(), endsAt: S.date(), active: S.bool() }
+// cross-field rules for offers (server is the source of truth)
+const offerCheck = (o) => {
+  const f = {}
+  if (o.discountType === 'percent' && !(o.value > 0 && o.value <= 100)) f.value = 'percent_1_100'
+  if (o.discountType === 'fixed' && !(o.value > 0)) f.value = 'required'
+  if (o.discountType === 'bundle') { if (!(o.value > 0)) f.value = 'required'; if (o.products.length < 2) f.products = 'bundle_needs_2_products'; if (o.categories.length) f.categories = 'bundle_products_only' }
+  for (const id of o.products) if (!db.find('products', id)) f.products = 'unknown_product'
+  if (o.startsAt && o.endsAt && new Date(o.endsAt) <= new Date(o.startsAt)) f.endsAt = 'before_start'
+  return Object.keys(f).length ? f : null
+}
 const bundleSchema = { slug: S.slug(), season: S.oneOf(['ramadan', 'eid', 'all-year']), title: S.loc({ max: 100 }), description: S.loc({ max: 300, req: false, text: true }), image: S.url(), price: S.num({ min: 1, max: 100000, req: true }), compareAt: S.num({ min: 0, max: 100000 }), freeDelivery: S.bool(), stock: S.num({ min: 0, max: 100000, int: true }), startsAt: S.date(), endsAt: S.date(), active: S.bool(),
   items: S.arr(S.obj({ productId: S.str({ req: true, max: 60 }), qty: S.num({ min: 1, max: 500, int: true, req: true }) }), { max: 30 }) }
 
@@ -58,17 +70,19 @@ const postSchema = { slug: S.slug(), title: S.loc({ max: 140 }), excerpt: S.loc(
   bodyText: S.obj({ ar: S.str({ max: 20000, text: true }), en: S.str({ max: 20000, text: true }) }), recipe: (x) => x && (x.prepMinutes || x.serves) ? S.obj({ prepMinutes: S.num({ min: 0, max: 1000, int: true }), serves: S.num({ min: 0, max: 100, int: true }), ingredients: S.loc({ max: 2000, req: false, text: true }) })(x) : [null, null] }
 
 // generic CRUD factory
-function crud(name, coll, schema, { roles = ADMIN, idOf = () => db.uid(name[0] + '_'), unique, after = () => {} } = {}) {
+function crud(name, coll, schema, { roles = ADMIN, idOf = () => db.uid(name[0] + '_'), unique, after = () => {}, check = () => null } = {}) {
   return {
     [`GET /api/admin/${name}`]: guard(roles, () => [200, { items: db.all(coll) }]),
     [`POST /api/admin/${name}`]: guard(roles, async (req, url, p, { admin }) => {
       const r = v(schema, await body(req)); if (!r.ok) return bad(r.fields)
+      { const c = check(r.value); if (c) return bad(c) }
       if (unique && db.find(coll, (x) => x[unique] === r.value[unique])) return bad({ [unique]: 'taken' })
       const item = db.upsert(coll, { id: idOf(r.value), ...r.value, createdAt: now() }); audit(req, admin, `${name}.create`, item.id, null, item); after(); return [201, { item }]
     }),
     [`PUT /api/admin/${name}/:id`]: guard(roles, async (req, url, id, { admin }) => {
       const cur = db.find(coll, id); if (!cur) return [404, { error: 'not_found' }]
       const r = v(schema, { ...cur, ...(await body(req)) }); if (!r.ok) return bad(r.fields)
+      { const c = check(r.value); if (c) return bad(c) }
       if (unique && db.find(coll, (x) => x[unique] === r.value[unique] && x.id !== id)) return bad({ [unique]: 'taken' })
       const item = db.upsert(coll, { ...cur, ...r.value, id, updatedAt: now() }); audit(req, admin, `${name}.update`, id, cur, item); after(); return [200, { item }]
     }),
@@ -108,8 +122,8 @@ export const adminRoutes = {
   }),
   'GET /api/admin/orders.csv': guard(ANY, (req, url, p, { admin }) => {
     const rows = filterOrders(url.searchParams)
-    const head = ['Order', 'Date (Cairo)', 'Status', 'Customer', 'Phone', 'Email', 'Area', 'Address', 'Items', 'Subtotal', 'Discount', 'Coupon', 'Shipping', 'Total', 'Payment method', 'Payment status', 'Gift details']
-    const lines = rows.map((o) => [o.id, new Date(o.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' }), o.status, o.customer.name, o.customer.phone, o.customer.email, o.address.areaName, o.address.street, o.totals.lines.map((l) => `${l.qty}x ${lineText(l)}`).join(' | '), o.totals.subtotal, o.totals.discount, o.totals.coupon || '', o.totals.shipping, o.totals.total, o.payment.method, o.payment.status,
+    const head = ['Order', 'Date (Cairo)', 'Status', 'Customer', 'Phone', 'Email', 'Area', 'Address', 'Items', 'Subtotal', 'Offer discount', 'Discount', 'Coupon', 'Shipping', 'Total', 'Payment method', 'Payment status', 'Gift details']
+    const lines = rows.map((o) => [o.id, new Date(o.createdAt).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' }), o.status, o.customer.name, o.customer.phone, o.customer.email, o.address.areaName, o.address.street, o.totals.lines.map((l) => `${l.qty}x ${lineText(l)}`).join(' | '), o.totals.subtotal, o.totals.offerDiscount || 0, o.totals.discount, o.totals.coupon || '', o.totals.shipping, o.totals.total, o.payment.method, o.payment.status,
       o.totals.lines.filter((l) => l.custom).map((l) => `${l.custom.size}pcs [${l.custom.slots.join(',')}] name:${l.custom.name || '-'} card:${l.custom.message || '-'}`).join(' | ')].map(csvCell).join(','))
     audit(req, admin, 'orders.export', null, null, { count: rows.length })
     return [200, '\uFEFF' + [head.join(','), ...lines].join('\r\n'), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="moda-orders-${cairoDay(new Date())}.csv"`, raw: true }]
@@ -187,7 +201,7 @@ export const adminRoutes = {
   }),
 
   // ───── Offers & bundles ─────
-  ...crud('offers', 'offers', offerSchema),
+  ...crud('offers', 'offers', offerSchema, { check: offerCheck, after: hydrate }),
   ...crud('bundles', 'bundles', bundleSchema, { idOf: (x) => 'b-' + x.slug, unique: 'slug' }),
 
   // ───── Reviews ─────
@@ -223,29 +237,50 @@ export const adminRoutes = {
     return { 'POST /api/admin/posts': conv(c['POST /api/admin/posts']), 'PUT /api/admin/posts/:id': conv(c['PUT /api/admin/posts/:id']), 'DELETE /api/admin/posts/:id': c['DELETE /api/admin/posts/:id'] }
   })(),
 
-  // ───── Admin users (admin only) ─────
-  'GET /api/admin/admins': guard(ADMIN, () => [200, { items: db.all('admins').map(publicAdmin) }]),
+  // ───── Admin users (admin only) — these are normal user accounts with role admin/staff ─────
+  'GET /api/admin/admins': guard(ADMIN, () => [200, { items: db.filter('users', (u) => ROLES.includes(u.role)).map(publicAdmin) }]),
   'POST /api/admin/admins': guard(ADMIN, async (req, url, p, { admin }) => {
-    const b = await body(req); const r = v({ email: S.str({ req: true, max: 120, re: EMAIL }), name: S.str({ req: true, max: 60 }), role: S.oneOf(ROLES) }, b); if (!r.ok) return bad(r.fields)
-    if (!strongPassword(b.password)) return bad({ password: 'weak_password' })
-    const email = r.value.email.toLowerCase(); if (db.find('admins', (a) => a.email === email)) return bad({ email: 'taken' })
-    const a = db.upsert('admins', { id: db.uid('ad_'), ...r.value, email, active: true, passwordHash: hash(b.password), createdAt: now() }); audit(req, admin, 'admin.create', a.id, null, publicAdmin(a)); return [201, { item: publicAdmin(a) }]
+    const b = await body(req); const r = v({ email: S.str({ req: true, max: 120, re: EMAIL }), name: S.str({ max: 60 }), role: S.oneOf(ROLES) }, b); if (!r.ok) return bad(r.fields)
+    const email = r.value.email.toLowerCase(); const existing = db.find('users', (u) => u.email === email)
+    if (existing && ROLES.includes(existing.role)) return bad({ email: 'already_team' })
+    if (b.password && !strongPassword(b.password)) return bad({ password: 'weak_password' })
+    if (!existing && !b.password) return bad({ password: 'weak_password' })
+    const u = db.upsert('users', existing
+      ? { ...existing, role: r.value.role, ...(b.password ? { passwordHash: hash(b.password), providers: [...new Set([...(existing.providers || []), 'credentials'])] } : {}) }
+      : { id: db.uid('u_'), createdAt: now(), name: r.value.name || email.split('@')[0], email, role: r.value.role, passwordHash: hash(b.password), providers: ['credentials'], wishlist: [], addresses: [], prefs: { email: true, sms: false, marketing: false } })
+    audit(req, admin, 'admin.grant', u.id, existing ? { role: existing.role || 'customer' } : null, { email, role: u.role }); return [201, { item: publicAdmin(u) }]
   }),
   'PUT /api/admin/admins/:id': guard(ADMIN, async (req, url, id, { admin }) => {
-    const cur = db.find('admins', id); if (!cur) return [404, { error: 'not_found' }]
-    const b = await body(req); const r = v({ name: S.str({ req: true, max: 60 }), role: S.oneOf(ROLES), active: S.bool() }, { ...cur, ...b }); if (!r.ok) return bad(r.fields)
-    const admins = db.filter('admins', (a) => a.role === 'admin' && a.active)
-    if (cur.role === 'admin' && (r.value.role !== 'admin' || !r.value.active) && admins.length <= 1) return [409, { error: 'last_admin' }]
-    if (id === admin.id && (r.value.role !== 'admin' || !r.value.active)) return [409, { error: 'cannot_demote_self' }]
+    const cur = db.find('users', id); if (!cur || !ROLES.includes(cur.role)) return [404, { error: 'not_found' }]
+    const b = await body(req); const r = v({ name: S.str({ req: true, max: 60 }), role: S.oneOf([...ROLES, 'customer']) }, { name: cur.name, role: cur.role, ...b }); if (!r.ok) return bad(r.fields)
+    const admins = db.filter('users', (u) => u.role === 'admin')
+    if (id === admin.id && r.value.role !== 'admin') return [409, { error: 'cannot_demote_self' }]
+    if (cur.role === 'admin' && r.value.role !== 'admin' && admins.length <= 1) return [409, { error: 'last_admin' }]
     const patch = { ...r.value }; if (b.password) { if (!strongPassword(b.password)) return bad({ password: 'weak_password' }); patch.passwordHash = hash(b.password) }
-    const a = db.upsert('admins', { ...cur, ...patch }); if (!a.active || b.password || cur.role !== a.role) db.remove('admin_sessions', (s) => s.adminId === id && id !== admin.id)
-    audit(req, admin, 'admin.update', id, publicAdmin(cur), { ...publicAdmin(a), password: b.password ? 'reset' : undefined }); return [200, { item: publicAdmin(a) }]
+    const u = db.upsert('users', { ...cur, ...patch })
+    if (b.password) db.remove('sessions', (s) => s.userId === id && id !== admin.id)
+    audit(req, admin, 'admin.update', id, { name: cur.name, role: cur.role }, { name: u.name, role: u.role, ...(b.password ? { password: 'reset' } : {}) }); return [200, { item: publicAdmin(u) }]
   }),
+  // "Delete" = revoke dashboard access (the person keeps their customer account & order history)
   'DELETE /api/admin/admins/:id': guard(ADMIN, (req, url, id, { admin }) => {
-    const cur = db.find('admins', id); if (!cur) return [404, { error: 'not_found' }]
+    const cur = db.find('users', id); if (!cur || !ROLES.includes(cur.role)) return [404, { error: 'not_found' }]
     if (id === admin.id) return [409, { error: 'cannot_delete_self' }]
-    if (cur.role === 'admin' && db.filter('admins', (a) => a.role === 'admin' && a.active).length <= 1) return [409, { error: 'last_admin' }]
-    db.remove('admins', (a) => a.id === id); db.remove('admin_sessions', (s) => s.adminId === id); audit(req, admin, 'admin.delete', id, publicAdmin(cur), null); return [200, { ok: true }]
+    if (cur.role === 'admin' && db.filter('users', (u) => u.role === 'admin').length <= 1) return [409, { error: 'last_admin' }]
+    db.upsert('users', { ...cur, role: 'customer' }); audit(req, admin, 'admin.revoke', id, { role: cur.role }, { role: 'customer' }); return [200, { ok: true }]
+  }),
+
+  // ───── Site settings (address & contact) — ONE record, admin only ─────
+  'GET /api/admin/site': guard(ADMIN, () => [200, { site: siteSettings() }]),
+  'PUT /api/admin/site': guard(ADMIN, async (req, url, p, { admin }) => {
+    const https = (x) => { const s = String(x ?? '').trim(); if (!s) return [null, '']; return /^https:\/\/[^\s<>"]+$/.test(s) && s.length <= 300 ? [null, s] : ['invalid'] }
+    const r = v({
+      address: S.loc({ max: 200, req: false }), map: S.str({ max: 600, re: /^(https:\/\/[^\s<>"]+|-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?)$/ }),
+      phone: S.str({ max: 30, re: /^\+?[\d\s()-]{6,30}$/ }), whatsapp: S.str({ max: 15, re: /^\d{8,15}$/ }), email: S.str({ max: 120, re: EMAIL }),
+      social: S.obj({ instagram: https, facebook: https, tiktok: https }), hours: S.loc({ max: 120, req: false }),
+    }, await body(req))
+    if (!r.ok) return bad(r.fields)
+    const before = siteSettings(); const after = saveSiteSettings(r.value)
+    audit(req, admin, 'site.update', 'site', before, after); return [200, { site: after }]
   }),
 
   // ───── Audit & notifications ─────

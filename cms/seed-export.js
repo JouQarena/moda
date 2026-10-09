@@ -10,6 +10,6 @@ const docs = [
   ...seed.posts.map(({ slug: s, cover, body, ...p }) => ({ _id: 'post-' + s, _type: 'post', ...p, slug: slug(s), cover: asset(cover), body: pt(body) })),
   ...seed.policies.map(({ slug: s, body, ...p }) => ({ _id: 'policy-' + s, _type: 'policy', ...p, slug: slug(s), body: pt(body) })),
   { _id: 'about', _type: 'about', ...seed.about, hero: asset(seed.about.hero), storyImage: asset(seed.about.storyImage), story: pt(seed.about.story), milestones: seed.about.milestones.map((m) => ({ ...m, _key: key() })), values: seed.about.values.map((v) => ({ ...v, _key: key() })) },
-  { _id: 'settings', _type: 'settings', ...seed.settings },
+  // settings (address/contact) are managed in /admin → Settings, not Sanity
 ]
 for (const d of docs) console.log(JSON.stringify(d))

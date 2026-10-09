@@ -23,6 +23,7 @@ function layout(title, inner) {
 const btn = (href, label) => `<a href="${href}" style="display:inline-block;background:${C.choco};color:${C.cream};padding:12px 28px;border-radius:999px;text-decoration:none;font-size:14px">${label}</a>`
 const itemsTable = (o) => `<table width="100%" style="border-collapse:collapse;font-size:13px;margin:18px 0">${o.totals.lines.map((l) => `<tr><td style="padding:8px 0;border-bottom:1px solid #f0e6da">${l.qty}× ${esc(l.nameEn || l.id)}${l.custom?.name ? ` – ${esc(l.custom.name)}` : ''}</td><td align="left" style="border-bottom:1px solid #f0e6da">${egp(l.unit * l.qty)}</td></tr>`).join('')}
 <tr><td style="padding-top:10px">المجموع الفرعي</td><td align="left">${egp(o.totals.subtotal)}</td></tr>
+${o.totals.offerDiscount ? `<tr><td style="color:green">خصم العروض</td><td align="left" style="color:green">−${egp(o.totals.offerDiscount)}</td></tr>` : ''}
 ${o.totals.discount ? `<tr><td style="color:green">خصم (${o.totals.coupon})</td><td align="left" style="color:green">−${egp(o.totals.discount)}</td></tr>` : ''}
 <tr><td>التوصيل</td><td align="left">${o.totals.shipping ? egp(o.totals.shipping) : 'مجاني'}</td></tr>
 <tr><td style="font-weight:bold;font-size:15px;color:${C.choco};padding-top:8px">الإجمالي</td><td align="left" style="font-weight:bold;font-size:15px;color:${C.choco}">${egp(o.totals.total)}</td></tr></table>`

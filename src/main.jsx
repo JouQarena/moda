@@ -15,6 +15,7 @@ import Login from './pages/Auth'
 import Account from './pages/Account'
 import { setCatalog } from './data'
 import { setPricing } from './lib/pricing'
+import { setSite } from './lib/site'
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'))
 import { Wishlist } from './pages/Misc'
 import { Offers, About, Blog, Post, Contact, Policy } from './pages/Content'
@@ -32,7 +33,7 @@ const Loading = () => <div className="min-h-screen grid place-items-center bg-cr
 
 // Live catalog (prices, stock, areas, box sizes edited in /admin) → hydrate shared modules, then render.
 fetch('/api/catalog').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((c) => {
-  if (c) { setCatalog(c); setPricing(c.shipping || {}) }
+  if (c) { setCatalog(c); setPricing({ ...(c.shipping || {}), offers: c.offers || [] }); setSite(c.site) }
   ReactDOM.createRoot(document.getElementById('root')).render(
     <StoreProvider><HashRouter><Routes>
       <Route path="/admin/*" element={<Suspense fallback={<Loading />}><AdminApp /></Suspense>} />

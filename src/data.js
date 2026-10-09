@@ -79,11 +79,6 @@ export const BOX_SIZES = [
   { size: 6, price: 75 }, { size: 9, price: 110 }, { size: 12, price: 150 }, { size: 16, price: 200 }, { size: 24, price: 300 },
 ]
 
-export const OFFERS = [
-  { id: 'daily', tag: A('عرض اليوم', 'Deal of the day'), title: A('ميني بايتس ×٢٠ بـ ٨٠ جنيه', '20 Mini Bites for 80 EGP'), desc: A('بدلاً من ١٠٠ جنيه — حتى منتصف الليل.', 'Instead of 100 EGP — until midnight.'), img: IMG.pieces, code: 'DAILY20' },
-  { id: 'ramadan', tag: A('رمضان كريم', 'Ramadan'), title: A('صندوق رمضان: تمر وشوكولاتة', 'Ramadan Box: Dates & Chocolate'), desc: A('٢٤ قطعة تمر مغطى + فانوس هدية.', '24 chocolate dates + a gift lantern.'), img: IMG.dates, code: 'RAMADAN15' },
-  { id: 'eid', tag: A('عيد سعيد', 'Eid'), title: A('باقة العيد العائلية', 'Eid Family Bundle'), desc: A('علبتين ١٢ قطعة + توصيل مجاني.', 'Two 12-pc boxes + free delivery.'), img: IMG.box, code: 'EID10' },
-]
 
 
 export const REVIEWS = [
@@ -101,7 +96,7 @@ export const INSTAGRAM = [
   { id: 'ig4', img: IMG.dates, likes: 977, caption: A('تمر رمضان 🌙', 'Ramadan dates 🌙') },
   { id: 'ig5', img: IMG.white, likes: 533, caption: A('لؤلؤة بيضاء بالتوت', 'White pearl raspberry') },
   { id: 'ig6', img: IMG.nuts, likes: 701, caption: A('MODA PURE 🌿', 'MODA PURE 🌿') },
-].map((p) => ({ ...p, url: 'https://instagram.com/modasweets' }))
+]
 
 export const POSTS = [
   { id: 'hot-chocolate', img: IMG.kitchen, date: '2026-09-20', cat: A('وصفات', 'Recipes'),
@@ -115,7 +110,6 @@ export const POSTS = [
     body: A('اطحن كوب تمر منزوع النوى مع نصف كوب لوز، شكّلها كرات، ثم غطّها بالشوكولاتة الداكنة المذابة ورشة فستق.', 'Blend a cup of pitted dates with half a cup of almonds, roll into balls, dip in melted dark chocolate and sprinkle with pistachio.') },
 ]
 
-export const CONTACT = { whatsapp: '201000000000', phone: '+20 100 000 0000', email: 'hello@modasweets.com', instagram: 'https://instagram.com/modasweets', facebook: 'https://facebook.com/modasweets', tiktok: 'https://tiktok.com/@modasweets' }
 
 // ── Live catalog (hydrated from /api/catalog in the browser, from the DB on the server) ──
 // Arrays are mutated in place so every importer sees the update.

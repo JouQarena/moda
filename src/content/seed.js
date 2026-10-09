@@ -10,33 +10,10 @@ const blocks = (rows) => {
 }
 const Y = new Date().getFullYear()
 
-export const offers = [
-  { _id: 'o-daily', kind: 'daily', repeatsDaily: true, order: 1, image: IMG.pieces, couponCode: 'DAILY20', discountLabel: '-20%', products: ['mini-bites', 'white-pearl'],
-    tag: A('عرض اليوم', 'Deal of the day'), title: A('خصم ٢٠٪ على الميني بايتس واللؤلؤة البيضاء', '20% off Mini Bites & White Pearl'), subtitle: A('يتجدد كل يوم حتى منتصف الليل — الحد الأدنى ٨٠ ج.م.', 'Renews daily until midnight — min. order 80 EGP.') },
-  { _id: 'o-flash', kind: 'flash', order: 2, image: IMG.truffle, couponCode: 'SAVE50', discountLabel: '-50 EGP', products: ['signature-truffle', 'pure-dark-bar'], endsAt: new Date(Date.now() + 3 * 864e5).toISOString(),
-    tag: A('عرض محدود', 'Flash offer'), title: A('٥٠ ج.م خصم على طلبات ٥٠٠+', '50 EGP off orders 500+'), subtitle: A('على تشكيلة الترافل وخط MODA PURE.', 'On our truffles and the MODA PURE line.') },
-  { _id: 'o-free', kind: 'daily', order: 3, image: IMG.bonbon, couponCode: 'FREESHIP', discountLabel: A('توصيل مجاني', 'Free delivery'), products: [],
-    tag: A('توصيل', 'Delivery'), title: A('توصيل مجاني للطلبات فوق ٣٠٠ ج.م', 'Free delivery over 300 EGP'), subtitle: A('بدلاً من ١٠٠٠ ج.م — لفترة محدودة داخل القاهرة.', 'Instead of 1000 EGP — limited time, Cairo only.') },
-  { _id: 'o-ramadan', kind: 'seasonal', season: 'ramadan', order: 4, image: IMG.dates, couponCode: 'RAMADAN15', discountLabel: '-15%', products: ['date-delight'],
-    tag: A('رمضان كريم', 'Ramadan Kareem'), title: A('خصم ١٥٪ على كل طلبات رمضان', '15% off all Ramadan orders'), subtitle: A('للطلبات فوق ٣٠٠ ج.م طوال الشهر الكريم.', 'On orders over 300 EGP all month long.') },
-  { _id: 'o-eid', kind: 'seasonal', season: 'eid', order: 5, image: IMG.box, couponCode: 'EID10', discountLabel: '-10%', products: ['box-12', 'box-24'],
-    tag: A('عيد سعيد', 'Eid Mubarak'), title: A('خصم ١٠٪ على علب العيد', '10% off Eid gift boxes'), subtitle: A('عيدية حلوة للعائلة والأصدقاء — للطلبات فوق ٢٠٠ ج.م.', 'A sweet Eidiya for family and friends — orders over 200 EGP.') },
-]
+// Offers & bundles are managed in /admin (stored in the DB) — nothing seasonal is hardcoded.
+export const offers = []
 
-export const bundles = [
-  { _id: 'b-ramadan-iftar', slug: 'ramadan-iftar', season: 'ramadan', image: IMG.dates, price: 450, compareAt: 545, freeDelivery: false, active: true,
-    title: A('صندوق الإفطار الرمضاني', 'Ramadan Iftar Box'), description: A('تمر مجدول مغطى، ترافل داكن، وبرالين — لمائدة رمضان.', 'Chocolate Medjool dates, dark truffles and pralines for your Ramadan table.'),
-    items: [{ productId: 'date-delight', qty: 12 }, { productId: 'signature-truffle', qty: 3 }, { productId: 'praline-bonbon', qty: 2 }] },
-  { _id: 'b-ramadan-family', slug: 'ramadan-family', season: 'ramadan', image: IMG.nuts, price: 850, compareAt: 1000, freeDelivery: true, active: true,
-    title: A('صندوق العزومة', 'Ramadan Gathering Box'), description: A('٢٤ قطعة فاخرة + ١٢ تمرة مغطاة + توصيل مجاني.', '24 luxury pieces + 12 chocolate dates + free delivery.'),
-    items: [{ productId: 'box-24', qty: 1 }, { productId: 'date-delight', qty: 12 }, { productId: 'pure-dark-bar', qty: 2 }] },
-  { _id: 'b-eid-eidiya', slug: 'eid-eidiya', season: 'eid', image: IMG.box, price: 280, compareAt: 325, freeDelivery: false, active: true,
-    title: A('علبة العيدية', 'Eidiya Box'), description: A('علبة ١٢ قطعة + ٢٠ ميني بايتس للأطفال.', 'A 12-piece box + 20 Mini Bites for the kids.'),
-    items: [{ productId: 'box-12', qty: 1 }, { productId: 'mini-bites', qty: 20 }, { productId: 'white-pearl', qty: 5 }] },
-  { _id: 'b-eid-family', slug: 'eid-family', season: 'eid', image: IMG.hero, price: 560, compareAt: 675, freeDelivery: true, active: true,
-    title: A('باقة العيد العائلية', 'Eid Family Bundle'), description: A('علبتين ١٢ قطعة + لوح MODA PURE + توصيل مجاني.', 'Two 12-piece boxes + a MODA PURE bar + free delivery.'),
-    items: [{ productId: 'box-12', qty: 2 }, { productId: 'pure-dark-bar', qty: 1 }, { productId: 'praline-bonbon', qty: 4 }] },
-]
+export const bundles = []
 
 export const posts = [
   { slug: 'moda-hot-chocolate', category: 'recipes', publishedAt: `${Y}-09-20`, author: 'Moda Kitchen', cover: IMG.kitchen, relatedProducts: ['pure-dark-bar', 'signature-truffle'],
@@ -71,11 +48,7 @@ export const about = {
   values: [{ icon: '✋', title: A('يدوي ١٠٠٪', '100% Handmade'), text: A('لا خطوط إنتاج — فقط أيدٍ ماهرة وقلوب محبة.', 'No production lines — only skilled hands and loving hearts.') }, { icon: '💰', title: A('فخامة بسعر عادل', 'Fair-priced luxury'), text: A('جودة البراندات العالمية بسعر أقل من المنافسين.', 'Global-brand quality at a lower price than competitors.') }, { icon: '🌿', title: A('مكونات نقية', 'Pure ingredients'), text: A('كوفرتور بلجيكي ومكسرات طازجة وتمور مصرية.', 'Belgian couverture, fresh nuts and Egyptian dates.') }, { icon: '❄️', title: A('تصلك كما خرجت', 'Arrives perfect'), text: A('تغليف عازل وصناديق ثلج لكل طلب.', 'Insulated packaging and ice boxes on every order.') }],
 }
 
-export const settings = {
-  whatsapp: '201000000000', phone: '+20 100 000 0000', email: 'hello@modasweets.com',
-  address: A('مدينة نصر، القاهرة، مصر', 'Nasr City, Cairo, Egypt'), hours: A('يومياً ١٠ص – ١٠م', 'Daily 10am – 10pm'), mapQuery: 'Nasr City, Cairo, Egypt',
-  social: { instagram: 'https://instagram.com/modasweets', facebook: 'https://facebook.com/modasweets', tiktok: 'https://tiktok.com/@modasweets' },
-}
+// Address & contact info live in ONE DB record edited in /admin → Settings (see server/catalog.js siteSettings).
 
 const pol = (slug, title, rows) => ({ slug, title, updatedAt: `${Y}-10-01`, body: blocks(rows) })
 export const policies = [
@@ -84,7 +57,7 @@ export const policies = [
     ['h2', 'المنتجات التالفة أو الخاطئة', 'Damaged or incorrect items'], ['normal', 'إذا وصل طلبك تالفاً أو ذائباً أو مختلفاً عما طلبت، تواصل معنا خلال ٢٤ ساعة من الاستلام مع صورة للمنتج والتغليف، وسنقوم باستبداله مجاناً أو رد المبلغ كاملاً.', 'If your order arrives damaged, melted or different from what you ordered, contact us within 24 hours of delivery with a photo of the product and packaging and we will replace it free of charge or issue a full refund.'],
     ['h2', 'الإلغاء', 'Cancellations'], ['ul', ['يمكن الإلغاء مجاناً خلال ساعتين من الطلب وقبل بدء التحضير.', 'العلب المخصصة (بالاسم أو الكارت المطبوع) لا يمكن إلغاؤها بعد بدء التحضير.', 'لا يمكن إرجاع المنتجات السليمة بعد الاستلام لأسباب تتعلق بسلامة الغذاء.'], ['Orders can be cancelled free of charge within 2 hours and before preparation begins.', 'Personalised boxes (name or printed card) cannot be cancelled once preparation starts.', 'Intact products cannot be returned after delivery for food-safety reasons.']],
     ['h2', 'رد المبالغ', 'Refunds'], ['normal', 'يتم رد المبالغ المدفوعة إلكترونياً خلال ٧–١٤ يوم عمل لنفس وسيلة الدفع. طلبات الدفع عند الاستلام تُرد عبر محفظة إلكترونية أو إنستاباي.', 'Electronic payments are refunded within 7–14 business days to the original method. Cash-on-delivery orders are refunded via mobile wallet or InstaPay.'],
-    ['h2', 'التواصل', 'Contact'], ['normal', 'واتساب: ‎+20 100 000 0000 · البريد: hello@modasweets.com', 'WhatsApp: +20 100 000 0000 · Email: hello@modasweets.com']]),
+    ['h2', 'التواصل', 'Contact'], ['normal', 'واتساب: {whatsapp} · البريد: {email}', 'WhatsApp: {whatsapp} · Email: {email}']]),
   pol('terms', A('شروط الاستخدام', 'Terms of Use'), [
     ['normal', 'باستخدامك لموقع مودا شوكليت (modasweets.com) أو الطلب منه، فإنك توافق على الشروط التالية.', 'By using or ordering from the Moda Sweets website (modasweets.com) you agree to the following terms.'],
     ['h2', 'الطلبات والأسعار', 'Orders & pricing'], ['ul', ['جميع الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة.', 'نحتفظ بالحق في تعديل الأسعار والعروض دون إشعار مسبق؛ السعر المؤكد هو سعر لحظة الطلب.', 'يُعتبر الطلب مؤكداً بعد استلام رسالة التأكيد.'], ['All prices are in Egyptian Pounds and include VAT.', 'We may change prices and offers without notice; the confirmed price is the one at the time of ordering.', 'An order is confirmed once you receive the confirmation message.']],
@@ -97,5 +70,5 @@ export const policies = [
     ['h2', 'البيانات التي نجمعها', 'Data we collect'], ['ul', ['الاسم ورقم الموبايل والبريد الإلكتروني', 'عنوان التوصيل', 'سجل الطلبات والمفضلة', 'بيانات الاستخدام عبر ملفات تعريف الارتباط وGoogle Analytics'], ['Name, mobile number and email', 'Delivery address', 'Order history and wishlist', 'Usage data via cookies and Google Analytics']],
     ['h2', 'كيف نستخدمها', 'How we use it'], ['normal', 'لمعالجة طلباتك وتوصيلها، إرسال تحديثات الطلب عبر البريد وSMS، وتحسين تجربتك. لا نبيع بياناتك لأي طرف ثالث.', 'To process and deliver your orders, send order updates by email and SMS, and improve your experience. We never sell your data.'],
     ['h2', 'الدفع', 'Payments'], ['normal', 'تتم المدفوعات عبر Paymob وفق معايير PCI-DSS. لا نخزن بيانات بطاقتك على خوادمنا.', 'Payments are processed by Paymob under PCI-DSS standards. We never store your card details.'],
-    ['h2', 'حقوقك', 'Your rights'], ['normal', 'يمكنك طلب الاطلاع على بياناتك أو تعديلها أو حذفها في أي وقت عبر hello@modasweets.com، ويمكنك إيقاف الرسائل التسويقية من صفحة حسابك.', 'You may request access to, correction or deletion of your data at any time via hello@modasweets.com, and opt out of marketing from your account page.']]),
+    ['h2', 'حقوقك', 'Your rights'], ['normal', 'يمكنك طلب الاطلاع على بياناتك أو تعديلها أو حذفها في أي وقت عبر {email}، ويمكنك إيقاف الرسائل التسويقية من صفحة حسابك.', 'You may request access to, correction or deletion of your data at any time via {email}, and opt out of marketing from your account page.']]),
 ]

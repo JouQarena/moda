@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useStore, egp } from '../store'
 import { Img, Heart } from './ui'
-import { CONTACT } from '../data'
+import { SITE, socials, waLink, telLink, hasAddress, loc } from '../lib/site'
+import { tr } from '../i18n'
+// UI convenience only — the server enforces roles on every /api/admin request
+const isTeam = (u) => ['admin', 'staff'].includes(u?.role)
 import { FREE_SHIP } from '../lib/pricing'
 
 const NAV = [['/', 'الرئيسية', 'Home'], ['/shop', 'المتجر', 'Shop'], ['/gift-builder', 'صمم هديتك', 'Gift Builder'], ['/offers', 'العروض', 'Offers'], ['/about', 'قصتنا', 'Our Story'], ['/blog', 'المدونة', 'Blog'], ['/contact', 'تواصل', 'Contact']]
@@ -27,6 +30,7 @@ function Header() {
           </div>
           <div className="justify-self-center"><Logo height={scrolled ? 56 : 72} priority className="transition-all duration-300" /></div>
           <div className="flex items-center justify-self-end">
+            {isTeam(user) && <Link to="/admin" className="hidden sm:inline-flex items-center gap-1 me-1 text-[11px] font-semibold bg-choco text-gold rounded-full px-3 py-1.5 hover:bg-gold hover:text-choco transition">⚙ {t('لوحة الإدارة', 'Admin Dashboard')}</Link>}
             <Link to={user ? '/account' : '/login'} className={`${icon} hidden sm:grid`} aria-label="account"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></Link>
             <Link to="/wishlist" className={icon} aria-label="wishlist"><Heart />{wish.length > 0 && <span className="absolute top-1 end-1 w-4 h-4 bg-gold text-[10px] rounded-full grid place-items-center text-choco font-bold">{wish.length}</span>}</Link>
             <button onClick={() => setCartOpen(true)} className={icon} aria-label="cart"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>{count > 0 && <span className="absolute top-1 end-1 w-4 h-4 bg-choco text-[10px] rounded-full grid place-items-center text-cream">{count}</span>}</button>
@@ -40,7 +44,7 @@ function Header() {
         <div className={`absolute inset-0 bg-choco/50 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} />
         <aside className={`absolute top-0 bottom-0 start-0 w-80 max-w-[85%] bg-cream p-6 transition-transform duration-500 ${open ? 'translate-x-0' : lang === 'ar' ? 'translate-x-full' : '-translate-x-full'}`}>
           <div className="flex justify-between items-center mb-8"><Logo height={56} /><button onClick={() => setOpen(false)} className="text-2xl text-choco">×</button></div>
-          {[...NAV, [user ? '/account' : '/login', 'حسابي', 'My Account'], ['/track', 'تتبع الطلب', 'Track Order']].map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `block py-3 border-b border-choco/10 font-serif text-lg ${isActive ? 'text-gold' : 'text-choco'}`}>{t(ar, en)}</NavLink>)}
+          {[...NAV, [user ? '/account' : '/login', 'حسابي', 'My Account'], ...(isTeam(user) ? [['/admin', 'لوحة الإدارة', 'Admin Dashboard']] : []), ['/track', 'تتبع الطلب', 'Track Order']].map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `block py-3 border-b border-choco/10 font-serif text-lg ${isActive ? 'text-gold' : 'text-choco'}`}>{t(ar, en)}</NavLink>)}
         </aside>
       </div>
     </>
@@ -77,6 +81,7 @@ function CartDrawer() {
         </div>
         {cart.length > 0 && <div className="p-5 border-t border-choco/10 space-y-3">
           <div className="flex justify-between font-semibold text-choco"><span>{t('المجموع', 'Subtotal')}</span><span>{egp(subtotal, lang)}</span></div>
+          {quote.offerDiscount > 0 && <div className="flex justify-between text-sm text-green-700"><span>{t('خصم العروض', 'Offer discount')}</span><span>−{egp(quote.offerDiscount, lang)}</span></div>}
           {quote.discount > 0 && <div className="flex justify-between text-sm text-green-700"><span>{t('خصم', 'Discount')} ({quote.coupon})</span><span>−{egp(quote.discount, lang)}</span></div>}
           <p className="text-[11px] text-ink/50">❄️ {t('نغلف طلبك في صندوق عازل (Ice box) للحفاظ على الشوكولاتة', 'Shipped in an insulated ice box to protect your chocolate')}</p>
           <Link to="/cart" onClick={() => setCartOpen(false)} className="btn-outline w-full">{t('عرض السلة', 'View Cart')}</Link>
@@ -88,14 +93,19 @@ function CartDrawer() {
 }
 
 function Footer() {
-  const { t } = useStore()
+  const { t, lang } = useStore()
   const [mail, setMail] = useState(''); const [ok, setOk] = useState(false)
   const col = (title, links) => <div><h4 className="font-serif text-lg text-gold mb-4">{title}</h4><ul className="space-y-2 text-sm text-cream/70">{links.map(([to, ar, en]) => <li key={to}><Link to={to} className="hover:text-gold transition">{t(ar, en)}</Link></li>)}</ul></div>
   return (
     <footer className="bg-choco text-cream mt-24">
       <div className="container-x py-14 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
         <div><Logo variant="full" height={150} /><p className="text-sm text-cream/70 mt-5 leading-relaxed">{t('شوكولاتة فاخرة مصنوعة يدوياً ١٠٠٪ في القاهرة، بسعر يليق بك.', '100% handmade luxury chocolate from Cairo, at a price that feels right.')}</p>
-          <div className="flex gap-3 mt-5">{[['IG', CONTACT.instagram], ['FB', CONTACT.facebook], ['TT', CONTACT.tiktok], ['WA', `https://wa.me/${CONTACT.whatsapp}`]].map(([l, h]) => <a key={l} href={h} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-full border border-gold/40 grid place-items-center text-xs text-gold hover:bg-gold hover:text-choco transition">{l}</a>)}</div>
+          <ul className="mt-5 space-y-1.5 text-sm text-cream/70">
+            {hasAddress() && <li>📍 {loc(SITE.address, lang)}</li>}
+            {SITE.phone && <li>📞 <a href={telLink()} dir="ltr" className="hover:text-gold">{SITE.phone}</a></li>}
+            {SITE.email && <li>✉️ <a href={`mailto:${SITE.email}`} className="hover:text-gold">{SITE.email}</a></li>}
+          </ul>
+          <div className="flex gap-3 mt-5">{[...socials().map(([k, h]) => [{ instagram: 'IG', facebook: 'FB', tiktok: 'TT' }[k], h]), ...(SITE.whatsapp ? [['WA', waLink()]] : [])].map(([l, h]) => <a key={l} href={h} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-full border border-gold/40 grid place-items-center text-xs text-gold hover:bg-gold hover:text-choco transition">{l}</a>)}</div>
         </div>
         {col(t('تسوق', 'Shop'), [['/shop', 'كل المنتجات', 'All Products'], ['/gift-builder', 'صمم هديتك', 'Gift Builder'], ['/offers', 'العروض', 'Offers'], ['/track', 'تتبع الطلب', 'Track Order']])}
         {col(t('معلومات', 'Info'), [['/about', 'قصتنا', 'Our Story'], ['/policy/returns', 'سياسة الاسترجاع', 'Return Policy'], ['/policy/terms', 'شروط الاستخدام', 'Terms of Use'], ['/policy/privacy', 'سياسة الخصوصية', 'Privacy Policy']])}
@@ -105,7 +115,10 @@ function Footer() {
           <div className="flex gap-2 mt-5 text-[10px] text-cream/60">{['VISA', 'Mastercard', 'Vodafone Cash', 'InstaPay', 'COD'].map((x) => <span key={x} className="border border-cream/20 rounded px-1.5 py-1">{x}</span>)}</div>
         </div>
       </div>
-      <div className="border-t border-cream/10 py-5 text-center text-xs text-cream/50">© 2026 Moda Sweets · {t('صُنع بحب في القاهرة', 'Handmade with love in Cairo')}</div>
+      <div className="border-t border-cream/10 py-5 text-center text-xs text-cream/50">© 2026 Moda Sweets · {t('صُنع بحب في القاهرة', 'Handmade with love in Cairo')}
+        {/* Developer credit — gold (#C9A86A) on chocolate (#3E2723) ≈ 6:1 contrast; number isolated LTR so it never flips in RTL */}
+        <p className="mt-1.5 text-[11px] text-gold">{tr(lang, 'footer.credit')} · <a href={`tel:${tr(lang, 'footer.creditTel')}`} dir="ltr" className="inline-block [unicode-bidi:isolate] hover:underline underline-offset-2">{tr(lang, 'footer.creditPhone')}</a></p>
+      </div>
     </footer>
   )
 }
@@ -117,12 +130,12 @@ export default function Layout({ children }) {
       <Header /><CartDrawer />
       <main className="flex-1">{children}</main>
       <Footer />
-      <a href={`https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent('مرحباً مودا شوكليت، أود الطلب 🍫')}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"
+      {SITE.whatsapp && <a href={waLink('مرحباً مودا شوكليت، أود الطلب 🍫')} target="_blank" rel="noreferrer" aria-label="WhatsApp"
         className="fixed bottom-5 end-5 z-40 w-14 h-14 rounded-full bg-[#25D366] grid place-items-center shadow-xl hover:scale-110 transition group">
         <span className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-30" />
         <svg viewBox="0 0 32 32" className="w-7 h-7 fill-white relative"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.200 1.200 0 0 0-.9.4 3.700 3.700 0 0 0-1.100 2.700c0 1.600 1.200 3.100 1.300 3.300.2.200 2.300 3.500 5.500 4.900 2.100.9 2.900 1 3.900.8.600-.1 1.900-.8 2.200-1.500.3-.7.3-1.400.2-1.500-.1-.2-.3-.3-.6-.4z"/></svg>
         <span className="absolute end-16 bg-white text-choco text-xs px-3 py-1.5 rounded-full shadow whitespace-nowrap opacity-0 group-hover:opacity-100 transition">{t('اطلب عبر واتساب', 'Order on WhatsApp')}</span>
-      </a>
+      </a>}
       <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-choco text-cream px-6 py-3 rounded-full shadow-2xl text-sm transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>{toast}</div>
     </div>
   )

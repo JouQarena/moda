@@ -6,8 +6,9 @@ import { Img, PageHero, Reveal, SectionHead, ProductCard } from '../components/u
 import Seo from '../components/Seo'
 import PortableText, { headingsOf } from '../components/PortableText'
 import { useContent } from '../lib/useContent'
-import { getOffers, getBundles, getPosts, getPost, getPolicy, getAbout, getSettings } from '../lib/content'
+import { getOffers, getBundles, getPosts, getPost, getPolicy, getAbout } from '../lib/content'
 import { api } from '../lib/api'
+import { SITE, loc, hasHours, socials, waLink, telLink, mapInfo, localBusinessLd, fillTokens } from '../lib/site'
 
 const L = (t, x) => (x == null ? '' : typeof x === 'string' ? x : t(x))
 const Skeleton = ({ className = '' }) => <div className={`animate-pulse bg-choco/10 rounded-3xl ${className}`} />
@@ -26,64 +27,46 @@ function Countdown({ to, compact }) {
 }
 
 // ───────────────────────── OFFERS ─────────────────────────
+// Offers are created in /admin → only active, in-date offers reach here. Discounts apply automatically in cart & checkout (server-verified).
+export const offerBadge = (o, lang) => o.discountType === 'percent' ? `-${o.value}%` : o.discountType === 'fixed' ? `-${egp(o.value, lang)}` : egp(o.value, lang)
+export function OfferCard({ o }) {
+  const { t, lang } = useStore()
+  const items = (o.products || []).map((id) => PRODUCTS.find((p) => p.id === id)).filter(Boolean)
+  const worth = items.reduce((s, p) => s + p.price, 0)
+  const scope = o.discountType === 'bundle' ? t('باقة: قطعة من كل منتج', 'Bundle: one of each') : items.length ? items.map((p) => t(p.name)).join('، ') : o.categories?.length ? t('على أقسام مختارة', 'On selected categories') : t('على كل المنتجات', 'On all products')
+  const to = items.length === 1 ? `/product/${items[0].id}` : o.categories?.length === 1 && !items.length ? `/shop?cat=${o.categories[0]}` : '/shop'
+  return <article className="card overflow-hidden h-full flex flex-col group">
+    <div className="relative aspect-[4/3] overflow-hidden bg-choco/5">{o.image ? <Img src={o.image} alt={L(t, o.title)} className="w-full h-full group-hover:scale-105 transition duration-700" /> : <div className="w-full h-full grid place-items-center text-5xl">🎁</div>}
+      <span className="absolute top-4 end-4 bg-gold text-choco font-bold text-sm px-3 py-1 rounded-full" dir="ltr">{offerBadge(o, lang)}</span></div>
+    <div className="p-6 flex flex-col flex-1">
+      <h3 className="font-serif text-xl text-choco">{L(t, o.title)}</h3>{o.description && <p className="text-sm text-ink/60 mt-2">{L(t, o.description)}</p>}
+      <p className="text-xs text-ink/50 mt-2 flex-1">{scope}{o.discountType === 'bundle' && worth > o.value ? ` · ${t('بدلاً من', 'instead of')} ${egp(worth, lang)}` : ''}</p>
+      {o.endsAt && <div className="mt-4"><p className="text-[11px] text-ink/50 mb-1">{t('ينتهي خلال', 'Ends in')}</p><Countdown to={o.endsAt} /></div>}
+      <p className="text-[11px] text-green-700 mt-4">✓ {t('يُطبق الخصم تلقائياً في السلة', 'Discount applies automatically in your cart')}</p>
+      <Link to={to} className="btn-primary !py-2 text-sm mt-3 self-start">{t('تسوق الآن', 'Shop now')}</Link>
+    </div></article>
+}
+
 export function Offers() {
-  const { t, lang, notify, addToCart, setCoupon } = useStore()
+  const { t, lang, addToCart } = useStore()
   const offers = useContent(getOffers); const bundles = useContent(getBundles)
-  const [season, setSeason] = useState('all')
-  const daily = offers.data?.filter((o) => o.kind !== 'seasonal') || []
-  const seasonal = offers.data?.filter((o) => o.kind === 'seasonal') || []
-  const shownBundles = (bundles.data || []).filter((b) => season === 'all' || b.season === season)
-  const apply = (code) => { if (!code) return; setCoupon(code); navigator.clipboard?.writeText(code).catch(() => {}); notify(t(`تم تطبيق الكود ${code} على سلتك ✓`, `Code ${code} applied to your cart ✓`)) }
-  const addBundle = (b) => addToCart({ key: 'bundle:' + b.slug, id: 'bundle', bundle: b.slug, title: b.title, name: { ar: `${b.title.ar} (باقة)`, en: `${b.title.en} (bundle)` }, meta: { ar: b.items.map((i) => `${i.qty}× ${PRODUCTS.find((p) => p.id === i.productId)?.name.ar || i.productId}`).join('، '), en: b.items.map((i) => `${i.qty}× ${PRODUCTS.find((p) => p.id === i.productId)?.name.en || i.productId}`).join(', ') }, price: b.price, img: b.image, freeDelivery: b.freeDelivery })
-
+  const list = offers.data || []; const shownBundles = bundles.data || []
+  const addBundle = (b) => addToCart({ key: 'bundle:' + b.slug, id: 'bundle', bundle: b.slug, title: b.title, name: { ar: `${b.title.ar} (باقة)`, en: `${b.title.en} (bundle)` }, meta: { ar: b.items.map((i) => `${i.qty}× ${PRODUCTS.find((p) => p.id === i.productId)?.name.ar || i.productId}`).join('، '), en: b.items.map((i) => `${i.qty}× ${PRODUCTS.find((p) => p.id === i.productId)?.name.en || i.productId}`).join(', ') }, price: b.price, img: b.image, qty: 1 })
   return (<>
-    <Seo title={t('العروض', 'Offers')} description={t('عروض يومية وباقات رمضان والعيد من مودا شوكليت', 'Daily deals and Ramadan & Eid bundles from Moda Sweets')} />
-    <PageHero title={t('العروض', 'Offers')} sub={t('عروض يومية وباقات موسمية', 'Daily deals & seasonal bundles')} img={IMG.dates} />
-
-    {/* Daily & flash */}
+    <Seo title={t('العروض', 'Offers')} description={t('أحدث عروض مودا شوكليت', 'The latest offers from Moda Sweets')} />
+    <PageHero title={t('العروض', 'Offers')} sub={t('خصومات تُطبق تلقائياً على سلتك', 'Discounts applied automatically to your cart')} img={IMG.dates} />
     <section className="container-x py-14">
-      <SectionHead eyebrow={t('لفترة محدودة', 'Limited time')} title={t('عروض اليوم', 'Today\'s Deals')} />
       {offers.loading ? <div className="grid md:grid-cols-3 gap-6">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-96" />)}</div> :
-      <div className="grid md:grid-cols-3 gap-6">{daily.map((o, i) => (
-        <Reveal key={o._id} delay={i * 100}><article className="card overflow-hidden h-full flex flex-col group">
-          <div className="relative aspect-[4/3] overflow-hidden"><Img src={o.image} alt={L(t, o.title)} className="w-full h-full group-hover:scale-105 transition duration-700" />
-            <span className="absolute top-4 start-4 bg-choco text-gold text-xs px-3 py-1 rounded-full">{L(t, o.tag)}</span>
-            {o.discountLabel && <span className="absolute top-4 end-4 bg-gold text-choco font-bold text-sm px-3 py-1 rounded-full">{L(t, o.discountLabel)}</span>}</div>
-          <div className="p-6 flex flex-col flex-1">
-            <h3 className="font-serif text-xl text-choco">{L(t, o.title)}</h3><p className="text-sm text-ink/60 mt-2 flex-1">{L(t, o.subtitle)}</p>
-            {(o.repeatsDaily || o.endsAt) && <div className="mt-4"><p className="text-[11px] text-ink/50 mb-1">{t('ينتهي خلال', 'Ends in')}</p><Countdown to={o.repeatsDaily ? cairoMidnight() : o.endsAt} /></div>}
-            <div className="flex flex-wrap gap-2 mt-5">{o.couponCode && <button onClick={() => apply(o.couponCode)} className="border-2 border-dashed border-gold rounded-full px-4 py-2 text-sm text-choco font-mono hover:bg-gold/10" title={t('اضغط للتطبيق', 'Tap to apply')}>{o.couponCode} ✓</button>}
-              <Link to={o.products?.length === 1 ? `/product/${o.products[0]}` : '/shop'} className="btn-primary !py-2 text-sm">{t('تسوق', 'Shop')}</Link></div>
-          </div></article></Reveal>))}</div>}
+      !list.length ? <div className="card max-w-xl mx-auto p-10 text-center"><div className="text-5xl">🍫</div><h2 className="font-serif text-2xl text-choco mt-4">{t('لا توجد عروض حالياً', 'No offers right now')}</h2><p className="text-sm text-ink/60 mt-2">{t('نجهّز لكم مفاجآت لذيذة قريباً — تابعونا! وفي الأثناء، تصفح تشكيلتنا.', 'We’re preparing sweet surprises — stay tuned! Meanwhile, browse our collection.')}</p><Link to="/shop" className="btn-primary mt-6 inline-flex">{t('تسوق الآن', 'Shop now')}</Link></div> :
+      <div className="grid md:grid-cols-3 gap-6">{list.map((o, i) => <Reveal key={o.id} delay={i * 100}><OfferCard o={o} /></Reveal>)}</div>}
     </section>
-
-    {/* Seasonal campaigns banner */}
-    {seasonal.length > 0 && <section className="bg-choco text-cream py-16"><div className="container-x grid md:grid-cols-2 gap-6">{seasonal.map((o) => (
-      <article key={o._id} className="relative rounded-3xl overflow-hidden min-h-[16rem] flex items-end">
-        <Img src={o.image} alt="" className="absolute inset-0 w-full h-full" /><div className="absolute inset-0 bg-gradient-to-t from-choco via-choco/70 to-transparent" />
-        <div className="relative p-7"><span className="text-gold text-xs tracking-widest">{o.season === 'ramadan' ? '🌙' : '✨'} {L(t, o.tag)}</span><h3 className="font-serif text-2xl mt-2">{L(t, o.title)}</h3><p className="text-cream/70 text-sm mt-1">{L(t, o.subtitle)}</p>
-          {o.couponCode && <button onClick={() => apply(o.couponCode)} className="mt-4 bg-gold text-choco rounded-full px-5 py-2 text-sm font-semibold font-mono">{o.couponCode} · {t('طبّق', 'Apply')}</button>}</div>
-      </article>))}</div></section>}
-
-    {/* Bundles */}
-    <section className="container-x py-16">
-      <SectionHead eyebrow={t('وفّر أكثر', 'Save more')} title={t('باقات رمضان والعيد', 'Ramadan & Eid Bundles')} sub={t('تشكيلات جاهزة بسعر أقل من شراء القطع منفردة.', 'Ready-made selections, priced below buying each piece separately.')} />
-      <div className="flex justify-center gap-2 mb-10">{[['all', 'الكل', 'All'], ['ramadan', '🌙 رمضان', '🌙 Ramadan'], ['eid', '✨ العيد', '✨ Eid']].map(([k, a, e]) => <button key={k} onClick={() => setSeason(k)} aria-pressed={season === k} className={`px-5 py-2 rounded-full text-sm border transition ${season === k ? 'bg-choco text-cream border-choco' : 'border-choco/20 hover:border-gold'}`}>{t(a, e)}</button>)}</div>
-      {bundles.loading ? <div className="grid md:grid-cols-2 gap-8">{[0, 1].map((i) => <Skeleton key={i} className="h-80" />)}</div> :
-      !shownBundles.length ? <p className="text-center text-ink/50 py-10">{t('لا توجد باقات متاحة حالياً لهذا الموسم — تابعنا قريباً!', 'No bundles available for this season right now — stay tuned!')}</p> :
-      <div className="grid md:grid-cols-2 gap-8">{shownBundles.map((b, i) => { const worth = b.items.reduce((s, it) => s + (PRODUCTS.find((p) => p.id === it.productId)?.price || 0) * it.qty, 0); const compare = b.compareAt || worth; return (
-        <Reveal key={b._id} delay={i * 80}><article className="card overflow-hidden grid sm:grid-cols-5 h-full">
-          <div className="relative sm:col-span-2 aspect-square sm:aspect-auto"><Img src={b.image} alt={L(t, b.title)} className="absolute inset-0 w-full h-full" /><span className="absolute top-3 start-3 bg-choco text-gold text-[11px] px-3 py-1 rounded-full">{b.season === 'ramadan' ? t('🌙 رمضان', '🌙 Ramadan') : t('✨ العيد', '✨ Eid')}</span></div>
-          <div className="sm:col-span-3 p-6 flex flex-col">
-            <h3 className="font-serif text-2xl text-choco">{L(t, b.title)}</h3><p className="text-sm text-ink/60 mt-1">{L(t, b.description)}</p>
-            <ul className="text-sm mt-4 space-y-1.5 flex-1">{b.items.map((it, k) => { const p = PRODUCTS.find((x) => x.id === it.productId); return <li key={k} className="flex gap-2"><span className="text-gold">✦</span><span>{it.qty}× {it.label ? L(t, it.label) : p ? t(p.name) : it.productId}</span></li> })}</ul>
-            {b.freeDelivery && <p className="text-xs text-green-700 mt-3">🚚 {t('يشمل توصيل مجاني', 'Includes free delivery')}</p>}
-            {b.endsAt && <div className="mt-3 text-xs text-ink/50 flex items-center gap-2">{t('ينتهي خلال', 'Ends in')} <Countdown to={b.endsAt} compact /></div>}
-            <div className="flex items-end justify-between mt-5 gap-3"><div><span className="font-serif text-2xl text-choco">{egp(b.price, lang)}</span>{compare > b.price && <><span className="text-sm text-ink/40 line-through ms-2">{egp(compare, lang)}</span><span className="block text-xs text-green-700">{t(`وفّر ${compare - b.price} ج.م`, `Save ${compare - b.price} EGP`)}</span></>}</div>
-              <button onClick={() => addBundle(b)} className="btn-primary !px-5">{t('أضف الباقة', 'Add bundle')}</button></div>
-          </div></article></Reveal>) })}</div>}
-      <div className="text-center mt-12 card p-8 max-w-2xl mx-auto"><p className="font-serif text-xl text-choco">{t('تريد باقة خاصة لشركتك أو مناسبتك؟', 'Need a custom bundle for your company or event?')}</p><div className="flex flex-wrap gap-3 justify-center mt-4"><Link to="/gift-builder" className="btn-outline !py-2">{t('صمم علبتك', 'Build your box')}</Link><Link to="/contact?topic=corporate" className="btn-primary !py-2">{t('تواصل معنا', 'Contact us')}</Link></div></div>
-    </section>
+    {shownBundles.length > 0 && <section className="container-x pb-16">
+      <SectionHead eyebrow={t('وفّر أكثر', 'Save more')} title={t('الباقات', 'Bundles')} />
+      <div className="grid md:grid-cols-2 gap-8">{shownBundles.map((b) => { const worth = b.items.reduce((s, it) => s + (PRODUCTS.find((p) => p.id === it.productId)?.price || 0) * it.qty, 0)
+        return <article key={b._id || b.slug} className="card overflow-hidden grid sm:grid-cols-5"><div className="relative sm:col-span-2 aspect-square sm:aspect-auto"><Img src={b.image} alt={L(t, b.title)} className="absolute inset-0 w-full h-full" /></div>
+          <div className="sm:col-span-3 p-6 flex flex-col"><h3 className="font-serif text-2xl text-choco">{L(t, b.title)}</h3><p className="text-sm text-ink/60 mt-1 flex-1">{L(t, b.description)}</p>
+            <div className="flex items-end justify-between mt-5 gap-3"><div><span className="font-serif text-2xl text-choco">{egp(b.price, lang)}</span>{worth > b.price && <span className="text-sm text-ink/40 line-through ms-2">{egp(worth, lang)}</span>}</div><button onClick={() => addBundle(b)} className="btn-primary !px-5">{t('أضف الباقة', 'Add bundle')}</button></div></div></article> })}</div>
+    </section>}
   </>)
 }
 
@@ -105,7 +88,16 @@ export function About() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">{a.values?.map((v, i) => <Reveal key={i} delay={i * 80}><div className="card p-7 text-center h-full"><span className="text-4xl">{v.icon}</span><h3 className="font-serif text-xl text-choco mt-3">{L(t, v.title)}</h3><p className="text-sm text-ink/60 mt-2">{L(t, v.text)}</p></div></Reveal>)}</div>
       <div className="text-center mt-12 flex flex-wrap gap-3 justify-center"><Link to="/shop" className="btn-primary">{t('تذوق الفرق', 'Taste the difference')}</Link><Link to="/blog?cat=stories" className="btn-outline">{t('كواليس المطبخ', 'Behind the scenes')}</Link></div>
     </section>
+    <AboutContact />
   </>)
+}
+
+// Small "visit / reach us" strip from admin Settings — each item hidden if empty
+function AboutContact() {
+  const { t, lang } = useStore(); const wa = waLink(); const tel = telLink(); const addr = loc(SITE.address, lang)
+  const items = [addr && ['📍', addr, null], hasHours() && ['🕘', loc(SITE.hours, lang), null], tel && ['📞', SITE.phone, tel], wa && ['💬', t('واتساب', 'WhatsApp'), wa], SITE.email && ['✉️', SITE.email, `mailto:${SITE.email}`]].filter(Boolean)
+  if (!items.length) return null
+  return <section className="bg-choco text-cream py-10"><div className="container-x flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">{items.map(([i, txt, href]) => href ? <a key={i} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="hover:text-gold"><span className="me-2">{i}</span><bdi>{txt}</bdi></a> : <span key={i}><span className="me-2">{i}</span>{txt}</span>)}</div></section>
 }
 
 // ───────────────────────── BLOG ─────────────────────────
@@ -179,7 +171,7 @@ const TOPICS = [['general', 'استفسار عام', 'General inquiry'], ['order
 const Social = { instagram: 'M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z', facebook: 'M14 8V6c0-.9.6-1.2 1-1.2h2.5V1h-3.4C10.4 1 9.6 3.8 9.6 5.6V8H7.4v4h2.2v11H14V12h3l.4-4H14z', tiktok: 'M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.7a5.8 5.8 0 1 0 5 5.7V9a7.4 7.4 0 0 0 4.3 1.4V7.3a4.3 4.3 0 0 1-3.3-1.5z' }
 
 export function Contact() {
-  const { t, lang } = useStore(); const { data: s } = useContent(getSettings); const [sp] = useSearchParams()
+  const { t, lang } = useStore(); const [sp] = useSearchParams(); const m = mapInfo(lang)
   const [f, setF] = useState({ name: '', email: '', phone: '', topic: sp.get('topic') || 'general', message: '', website: '' })
   const [errors, setErrors] = useState({}); const [state, setState] = useState('idle')
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setErrors({ ...errors, [k]: null }) }
@@ -189,21 +181,20 @@ export function Contact() {
     setErrors(er); if (Object.keys(er).length) return
     setState('sending'); try { await api('/contact', { method: 'POST', body: f }); setState('sent') } catch (err) { setErrors(err.data?.fields || {}); setState(err.status === 429 ? 'limited' : 'error') }
   }
-  if (!s) return <div className="container-x py-20"><Skeleton className="h-96" /></div>
-  const wa = `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(t('مرحباً مودا شوكليت 👋', 'Hi Moda Sweets 👋'))}`
+  const wa = waLink(t('مرحباً مودا شوكليت 👋', 'Hi Moda Sweets 👋')); const tel = telLink()
   const msg = { name: ['الاسم مطلوب', 'Name is required'], email: ['بريد غير صحيح', 'Invalid email'], phone: ['رقم موبايل غير صحيح', 'Invalid mobile'], message: ['اكتب ١٠ أحرف على الأقل', 'Write at least 10 characters'] }
   const field = (k, el) => <div>{el}{errors[k] && <p className="text-xs text-red-700 mt-1">{t(...msg[k])}</p>}</div>
   const cls = (k) => `input ${errors[k] ? '!border-red-400' : ''}`
   return (<>
-    <Seo title={t('تواصل معنا', 'Contact Us')} description={t('تواصل مع مودا شوكليت عبر واتساب أو الهاتف أو البريد. القاهرة، مصر.', 'Contact Moda Sweets via WhatsApp, phone or email. Cairo, Egypt.')} jsonLd={{ '@context': 'https://schema.org', '@type': 'LocalBusiness', name: 'Moda Sweets', telephone: s.phone, email: s.email, address: { '@type': 'PostalAddress', addressLocality: 'Cairo', addressCountry: 'EG' }, sameAs: Object.values(s.social || {}) }} />
+    <Seo title={t('تواصل معنا', 'Contact Us')} description={t('تواصل مع مودا شوكليت عبر واتساب أو الهاتف أو البريد. القاهرة، مصر.', 'Contact Moda Sweets via WhatsApp, phone or email. Cairo, Egypt.')} jsonLd={localBusinessLd()} />
     <PageHero title={t('تواصل معنا', 'Contact Us')} sub={t('يسعدنا سماعك — نرد عادة خلال ساعة', 'We\'d love to hear from you — we usually reply within an hour')} img={IMG.bonbon} />
     <section className="container-x py-14">
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
-        <a href={wa} target="_blank" rel="noreferrer" className="card p-6 text-center bg-[#25D366]/5 border-2 border-[#25D366]/30 hover:border-[#25D366] transition"><span className="text-3xl">💬</span><p className="font-serif text-lg text-choco mt-2">{t('واتساب', 'WhatsApp')}</p><p className="text-xs text-ink/50">{t('الأسرع للطلبات', 'Fastest for orders')}</p></a>
-        <a href={`tel:${s.phone.replace(/\s/g, '')}`} className="card p-6 text-center"><span className="text-3xl">📞</span><p className="font-serif text-lg text-choco mt-2">{t('اتصل بنا', 'Call us')}</p><p className="text-xs text-ink/50" dir="ltr">{s.phone}</p></a>
-        <a href={`mailto:${s.email}`} className="card p-6 text-center"><span className="text-3xl">✉️</span><p className="font-serif text-lg text-choco mt-2">{t('البريد', 'Email')}</p><p className="text-xs text-ink/50">{s.email}</p></a>
-        <div className="card p-6 text-center"><span className="text-3xl">🕘</span><p className="font-serif text-lg text-choco mt-2">{t('مواعيد العمل', 'Hours')}</p><p className="text-xs text-ink/50">{L(t, s.hours)}</p></div>
-      </div>
+      {(wa || tel || SITE.email || hasHours()) && <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
+        {wa && <a href={wa} target="_blank" rel="noreferrer" className="card p-6 text-center bg-[#25D366]/5 border-2 border-[#25D366]/30 hover:border-[#25D366] transition"><span className="text-3xl">💬</span><p className="font-serif text-lg text-choco mt-2">{t('واتساب', 'WhatsApp')}</p><p className="text-xs text-ink/50">{t('الأسرع للطلبات', 'Fastest for orders')}</p></a>}
+        {tel && <a href={tel} className="card p-6 text-center"><span className="text-3xl">📞</span><p className="font-serif text-lg text-choco mt-2">{t('اتصل بنا', 'Call us')}</p><p className="text-xs text-ink/50" dir="ltr">{SITE.phone}</p></a>}
+        {SITE.email && <a href={`mailto:${SITE.email}`} className="card p-6 text-center"><span className="text-3xl">✉️</span><p className="font-serif text-lg text-choco mt-2">{t('البريد', 'Email')}</p><p className="text-xs text-ink/50">{SITE.email}</p></a>}
+        {hasHours() && <div className="card p-6 text-center"><span className="text-3xl">🕘</span><p className="font-serif text-lg text-choco mt-2">{t('مواعيد العمل', 'Hours')}</p><p className="text-xs text-ink/50">{loc(SITE.hours, lang)}</p></div>}
+      </div>}
       <div className="grid lg:grid-cols-2 gap-10">
         <form onSubmit={submit} noValidate className="card p-7 md:p-9 space-y-4">
           <h2 className="font-serif text-3xl text-choco">{t('أرسل رسالة', 'Send a message')}</h2>
@@ -213,15 +204,15 @@ export function Contact() {
             <div className="flex flex-wrap gap-2">{TOPICS.map(([k, a, e]) => <button type="button" key={k} onClick={() => setF({ ...f, topic: k })} aria-pressed={f.topic === k} className={`px-4 py-1.5 rounded-full text-xs border transition ${f.topic === k ? 'bg-choco text-cream border-choco' : 'border-choco/20'}`}>{t(a, e)}</button>)}</div>
             {field('message', <textarea rows="5" maxLength={2000} className={cls('message')} placeholder={t('رسالتك *', 'Your message *')} value={f.message} onChange={set('message')} />)}
             <input tabIndex={-1} autoComplete="off" className="hidden" value={f.website} onChange={set('website')} aria-hidden="true" />
-            {state === 'error' && <p className="text-sm text-red-700">{t('تعذر الإرسال. جرب واتساب.', 'Could not send. Try WhatsApp instead.')}</p>}
+            {state === 'error' && <p className="text-sm text-red-700">{wa ? t('تعذر الإرسال. جرب واتساب.', 'Could not send. Try WhatsApp instead.') : t('تعذر الإرسال. حاول لاحقاً.', 'Could not send. Please try later.')}</p>}
             {state === 'limited' && <p className="text-sm text-red-700">{t('رسائل كثيرة، حاول لاحقاً.', 'Too many messages, try later.')}</p>}
             <button disabled={state === 'sending'} className="btn-primary w-full disabled:opacity-60">{state === 'sending' ? t('جارٍ الإرسال…', 'Sending…') : t('إرسال', 'Send')}</button>
           </>}
         </form>
         <div className="space-y-6">
-          <div className="rounded-3xl overflow-hidden shadow-sm bg-white"><iframe title={t('موقعنا على الخريطة', 'Our location on the map')} className="w-full h-80 border-0 block" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen src={`https://www.google.com/maps?q=${encodeURIComponent(s.mapQuery)}&hl=${lang}&z=14&output=embed`} />
-            <div className="p-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-ink/50">📍 {t('العنوان', 'Address')}</p><p className="text-choco">{L(t, s.address)}</p></div><a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.mapQuery)}`} target="_blank" rel="noreferrer" className="btn-outline !py-2 text-sm">{t('الاتجاهات', 'Directions')}</a></div></div>
-          <div className="card p-6"><p className="font-serif text-xl text-choco mb-4">{t('تابعنا', 'Follow us')}</p><div className="flex gap-3">{Object.entries(s.social || {}).map(([k, href]) => <a key={k} href={href} target="_blank" rel="noreferrer" aria-label={k} className="w-12 h-12 rounded-full bg-choco text-gold grid place-items-center hover:bg-gold hover:text-choco transition"><svg viewBox="0 0 24 24" className="w-5 h-5 fill-current"><path d={Social[k]} /></svg></a>)}</div></div>
+          {m && <div className="rounded-3xl overflow-hidden shadow-sm bg-white"><iframe title={t('موقعنا على الخريطة', 'Our location on the map')} className="w-full h-80 border-0 block" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen src={m.embed} />
+            <div className="p-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs text-ink/50">📍 {t('العنوان', 'Address')}</p><p className="text-choco">{loc(SITE.address, lang)}</p></div><a href={m.directions} target="_blank" rel="noreferrer" className="btn-outline !py-2 text-sm">{t('الاتجاهات', 'Directions')}</a></div></div>}
+          {socials().length > 0 && <div className="card p-6"><p className="font-serif text-xl text-choco mb-4">{t('تابعنا', 'Follow us')}</p><div className="flex gap-3">{socials().map(([k, href]) => <a key={k} href={href} target="_blank" rel="noreferrer" aria-label={k} className="w-12 h-12 rounded-full bg-choco text-gold grid place-items-center hover:bg-gold hover:text-choco transition"><svg viewBox="0 0 24 24" className="w-5 h-5 fill-current"><path d={Social[k]} /></svg></a>)}</div></div>}
           <div className="bg-caramel/15 rounded-3xl p-6 text-sm text-choco">🚚 {t('نوصّل داخل القاهرة فقط حالياً. التوصيل مجاني للطلبات فوق ١٠٠٠ ج.م، وكل الطلبات في صندوق ثلج عازل.', 'We currently deliver within Cairo only. Free delivery over 1000 EGP, every order packed in an insulated ice box.')}</div>
         </div>
       </div>
@@ -230,12 +221,14 @@ export function Contact() {
 }
 
 // ───────────────────────── POLICIES ─────────────────────────
+// {phone} {whatsapp} {email} in policy text come from admin Settings
+const fillBlocks = (blocks) => blocks.map((b) => (b.children ? { ...b, children: b.children.map((c) => (typeof c.text === 'string' ? { ...c, text: fillTokens(c.text) } : c)) } : b))
 const POLICY_NAV = [['returns', 'الاسترجاع', 'Returns'], ['terms', 'الشروط', 'Terms'], ['privacy', 'الخصوصية', 'Privacy']]
 export function Policy() {
   const { type } = useParams(); const { t, lang } = useStore()
   const { data: p, loading } = useContent(() => getPolicy(type), [type])
   if (!POLICY_NAV.some(([k]) => k === type)) return <Navigate to="/policy/terms" replace />
-  const body = p?.body?.[lang]?.length ? p.body[lang] : p?.body?.ar || []; const toc = headingsOf(body)
+  const body = fillBlocks(p?.body?.[lang]?.length ? p.body[lang] : p?.body?.ar || []); const toc = headingsOf(body)
   return (<>
     <Seo title={p ? L(t, p.title) : ''} description={p ? L(t, p.title) + ' — Moda Sweets' : ''} />
     <section className="container-x max-w-6xl py-12">
