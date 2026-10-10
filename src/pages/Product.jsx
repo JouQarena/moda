@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useStore, egp } from '../store'
 import { PRODUCTS, FILLINGS, IMG } from '../data'
 import { Img, Stars, Heart, ProductCard, SectionHead } from '../components/ui'
+import Seo from '../components/Seo'
 
 
 export default function Product() {
@@ -25,6 +26,12 @@ export default function Product() {
   }
   return (
     <>
+      <Seo title={t(p.name.ar, p.name.en)} description={t(p.desc.ar, p.desc.en).slice(0, 155)} image={gallery[0]}
+           jsonLd={{ '@context': 'https://schema.org', '@type': 'Product', name: p.name.en || p.name.ar,
+                     image: gallery, description: (p.desc.en || p.desc.ar || '').slice(0, 300),
+                     brand: { '@type': 'Brand', name: 'Moda Sweets' },
+                     offers: { '@type': 'Offer', price: p.price, priceCurrency: 'EGP', availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' },
+                     ...(p.rating ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating, reviewCount: p.reviews || 1 } } : {}) }} />
       <nav className="container-x py-5 text-xs text-ink/50" aria-label="breadcrumb"><Link to="/">{t('الرئيسية', 'Home')}</Link> / <Link to="/shop">{t('المتجر', 'Shop')}</Link> / <span className="text-choco">{t(p.name)}</span></nav>
       <section className="container-x grid md:grid-cols-2 gap-10 lg:gap-16 pb-14" itemScope itemType="https://schema.org/Product">
         <div>

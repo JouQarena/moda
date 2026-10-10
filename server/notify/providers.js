@@ -1,9 +1,10 @@
 // Delivery providers. Pick with env: EMAIL_PROVIDER = resend | console ; SMS_PROVIDER = twilio | webhook | console
 import fs from 'node:fs'
 import path from 'node:path'
-import { DB_DIR } from '../db.js'
+import * as db from '../db.js'
+const { DB_DIR } = db
 const env = process.env
-const OUTBOX = path.join(DB_DIR, 'outbox'); fs.mkdirSync(OUTBOX, { recursive: true })
+const OUTBOX = path.join(DB_DIR, 'outbox'); if (!db.remote) fs.mkdirSync(OUTBOX, { recursive: true })
 
 export const email = {
   async send({ to, subject, html, id }) {
@@ -12,7 +13,7 @@ export const email = {
       if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 200))
       return { provider: 'resend', ref: (await r.json()).id }
     }
-    fs.writeFileSync(path.join(OUTBOX, id + '.html'), html)          // dev: preview in /#/admin → Outbox
+    if (db.remote) db.upsert('outbox', { id, html, createdAt: new Date().toISOString() }); else fs.writeFileSync(path.join(OUTBOX, id + '.html'), html)          // no e-mail provider: preview in /#/admin → Outbox
     return { provider: 'console', ref: id }
   },
 }

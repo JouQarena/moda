@@ -144,7 +144,6 @@ function Profile() {
       </div>
       <h3 className="font-serif text-xl text-choco pt-2">{t('تفضيلات الإشعارات', 'Notification preferences')}</h3>
       {toggle('email', 'تحديثات الطلب عبر البريد', 'Order updates by email', t('التحضير، الشحن، التوصيل', 'Preparing, shipping, delivered'))}
-      {toggle('sms', 'تحديثات الطلب عبر SMS', 'Order updates by SMS', t('رسالة قصيرة عند كل تغيير في حالة الطلب', 'A text on every status change'))}
       {toggle('marketing', 'العروض والجديد', 'Offers & news', t('عروض رمضان والعيد والمنتجات الجديدة', 'Ramadan/Eid offers and new products'))}
       <p className="text-[11px] text-ink/40">{t('رسائل تأكيد الطلب ورموز التحقق تُرسل دائماً.', 'Order confirmations and verification codes are always sent.')}</p>
       <button className="btn-primary">{t('حفظ التغييرات', 'Save changes')}</button>

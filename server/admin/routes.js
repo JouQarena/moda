@@ -171,8 +171,13 @@ export const adminRoutes = {
     if (!m) return bad({ dataUrl: 'invalid_image' })
     const buf = Buffer.from(m[2], 'base64'); if (buf.length > 4e6) return bad({ dataUrl: 'too_large' })
     const magic = { jpeg: [0xff, 0xd8], png: [0x89, 0x50], webp: [0x52, 0x49] }[m[1]]; if (buf[0] !== magic[0] || buf[1] !== magic[1]) return bad({ dataUrl: 'invalid_image' })
-    fs.mkdirSync(UPLOADS, { recursive: true }); const name = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`
-    fs.writeFileSync(path.join(UPLOADS, name), buf); audit(req, admin, 'upload', name); return [201, { url: '/uploads/' + name }]
+    const name = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`
+    if (db.remote) { // Supabase Storage, public bucket "uploads"
+      const r = await fetch(`${db.SUPABASE_URL}/storage/v1/object/uploads/${name}`, { method: 'POST', headers: db.sbHeaders({ 'Content-Type': 'image/' + m[1], 'Cache-Control': '31536000', 'x-upsert': 'false' }), body: buf })
+      if (!r.ok) { console.error('storage upload', r.status, await r.text()); return [502, { error: 'upload_failed' }] }
+      audit(req, admin, 'upload', name); return [201, { url: `${db.SUPABASE_URL}/storage/v1/object/public/uploads/${name}` }]
+    }
+    fs.mkdirSync(UPLOADS, { recursive: true }); fs.writeFileSync(path.join(UPLOADS, name), buf); audit(req, admin, 'upload', name); return [201, { url: '/uploads/' + name }]
   }),
 
   // ───── Gift box sizes & pieces ─────
@@ -253,6 +258,8 @@ export const adminRoutes = {
   'PUT /api/admin/admins/:id': guard(ADMIN, async (req, url, id, { admin }) => {
     const cur = db.find('users', id); if (!cur || !ROLES.includes(cur.role)) return [404, { error: 'not_found' }]
     const b = await body(req); const r = v({ name: S.str({ req: true, max: 60 }), role: S.oneOf([...ROLES, 'customer']) }, { name: cur.name, role: cur.role, ...b }); if (!r.ok) return bad(r.fields)
+    if (cur.owner && id !== admin.id) return [403, { error: 'owner_protected' }]
+    if (cur.owner && r.value.role !== 'admin') return [403, { error: 'owner_protected' }]
     const admins = db.filter('users', (u) => u.role === 'admin')
     if (id === admin.id && r.value.role !== 'admin') return [409, { error: 'cannot_demote_self' }]
     if (cur.role === 'admin' && r.value.role !== 'admin' && admins.length <= 1) return [409, { error: 'last_admin' }]
@@ -264,6 +271,7 @@ export const adminRoutes = {
   // "Delete" = revoke dashboard access (the person keeps their customer account & order history)
   'DELETE /api/admin/admins/:id': guard(ADMIN, (req, url, id, { admin }) => {
     const cur = db.find('users', id); if (!cur || !ROLES.includes(cur.role)) return [404, { error: 'not_found' }]
+    if (cur.owner) return [403, { error: 'owner_protected' }]
     if (id === admin.id) return [409, { error: 'cannot_delete_self' }]
     if (cur.role === 'admin' && db.filter('users', (u) => u.role === 'admin').length <= 1) return [409, { error: 'last_admin' }]
     db.upsert('users', { ...cur, role: 'customer' }); audit(req, admin, 'admin.revoke', id, { role: cur.role }, { role: 'customer' }); return [200, { ok: true }]
@@ -286,5 +294,5 @@ export const adminRoutes = {
   // ───── Audit & notifications ─────
   'GET /api/admin/audit': guard(ADMIN, (req, url) => { const a = url.searchParams.get('action'); return [200, { items: db.filter('audit', (x) => !a || x.action.startsWith(a)).slice(0, 300) }] }),
   'GET /api/admin/notifications': guard(ANY, () => [200, { notifications: db.all('notifications').slice(0, 100) }]),
-  'GET /api/admin/outbox/:id': guard(ANY, (req, url, id) => { const f = path.join(db.DB_DIR, 'outbox', path.basename(id) + '.html'); return fs.existsSync(f) ? [200, { html: fs.readFileSync(f, 'utf8') }] : [404, { error: 'not_found' }] }),
+  'GET /api/admin/outbox/:id': guard(ANY, (req, url, id) => { if (db.remote) { const o = db.find('outbox', path.basename(id)); return o ? [200, { html: o.html }] : [404, { error: 'not_found' }] } const f = path.join(db.DB_DIR, 'outbox', path.basename(id) + '.html'); return fs.existsSync(f) ? [200, { html: fs.readFileSync(f, 'utf8') }] : [404, { error: 'not_found' }] }),
 }

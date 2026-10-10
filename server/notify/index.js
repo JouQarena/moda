@@ -27,6 +27,7 @@ export async function notify(event, data) {
   const meta = { event, orderId: order?.id, userId: user?.id }
   const jobs = []
   if (out.html && emailTo && (prefs.email || event !== 'order_status')) jobs.push(deliver('email', emailTo, out, meta))       // transactional confirmations always emailed
-  if (out.sms && phone && (prefs.sms && order?.customer.notifySms !== false)) jobs.push(deliver('sms', phone, { text: out.sms }, meta))
-  Promise.allSettled(jobs)   // fire-and-forget: never block checkout on a provider
+  // SMS disabled (costs money). Customers follow orders on the tracking page / WhatsApp.
+  if (false && out.sms && phone && (prefs.sms && order?.customer.notifySms !== false)) jobs.push(deliver('sms', phone, { text: out.sms }, meta))
+  db.track(Promise.allSettled(jobs))   // never blocks the API logic; on serverless it is awaited before the function exits
 }

@@ -1,6 +1,6 @@
 // Auth — mirrors NextAuth/Auth.js semantics (providers, session endpoint & shape, cookie name)
 // so the frontend can move to `next-auth` with minimal changes.
-//  Providers: credentials (email+password) · phone OTP (SMS) · Google OAuth
+//  Providers: credentials (mobile or email + password, no verification) · Google OAuth
 import crypto from 'node:crypto'
 import * as db from './db.js'
 import { body, cookies, cookie, isProd, PHONE, EMAIL, limited, clientIp } from './http.js'
@@ -41,63 +41,42 @@ function linkGuestOrders(user) {
   for (const o of db.filter('orders', (o) => !o.userId && ((user.phoneVerified && o.customer.phone === user.phone) || (user.email && o.customer.email?.toLowerCase() === user.email)))) db.upsert('orders', { ...o, userId: user.id })
 }
 // Public sign-up paths always create customers: `role` is forced AFTER the spread so no caller data can override it.
-const newUser = (data) => db.upsert('users', { id: db.uid('u_'), createdAt: new Date().toISOString(), wishlist: [], addresses: [], prefs: { email: true, sms: true, marketing: false }, providers: [], ...data, role: 'customer' })
+const newUser = (data) => db.upsert('users', { id: db.uid('u_'), createdAt: new Date().toISOString(), wishlist: [], addresses: [], prefs: { email: true, sms: false, marketing: false }, providers: [], ...data, role: 'customer' })
 
 export const authRoutes = {
   // NextAuth-compatible: returns {} when signed out
   'GET /api/auth/session': (req) => { const s = getSession(req); return [200, s ? { user: s.user, expires: s.expires } : {}] },
 
   'GET /api/auth/providers': () => [200, {
-    credentials: { id: 'credentials', name: 'Email' }, phone: { id: 'phone', name: 'Phone OTP', mock: !env.SMS_PROVIDER },
+    credentials: { id: 'credentials', name: 'Phone or email + password' },
     google: { id: 'google', name: 'Google', mock: !env.GOOGLE_CLIENT_ID },
   }],
 
+  // Sign-up: name + mobile + password. Email is optional — no email or SMS verification needed.
   'POST /api/auth/register': async (req) => {
-    const b = await body(req); const email = String(b.email || '').trim().toLowerCase(); const errors = {}
+    const b = await body(req); const email = String(b.email || '').trim().toLowerCase(); const phone = String(b.phone || '').trim(); const errors = {}
+    if (limited('regip:' + clientIp(req), 10, 60 * 60e3)) return [429, { error: 'too_many_requests' }]
     if (!b.name || b.name.trim().length < 2) errors.name = 'required'
-    if (!EMAIL.test(email)) errors.email = 'invalid'
+    if (!PHONE.test(phone)) errors.phone = 'invalid'
+    if (email && !EMAIL.test(email)) errors.email = 'invalid'
     if (!b.password || b.password.length < 8) errors.password = 'weak'
-    if (b.phone && !PHONE.test(b.phone)) errors.phone = 'invalid'
     if (Object.keys(errors).length) return [422, { error: 'validation', fields: errors }]
-    if (db.find('users', (u) => u.email === email)) return [409, { error: 'email_taken', fields: { email: 'taken' } }]
-    const user = newUser({ name: b.name.trim(), email, phone: b.phone || null, passwordHash: hash(b.password), providers: ['credentials'] })
-    notify('welcome', { user })
+    if (db.find('users', (u) => u.phone === phone)) return [409, { error: 'phone_taken', fields: { phone: 'taken' } }]
+    if (email && db.find('users', (u) => u.email === email)) return [409, { error: 'email_taken', fields: { email: 'taken' } }]
+    const user = newUser({ name: b.name.trim(), email: email || null, phone, passwordHash: hash(b.password), providers: ['credentials'] })
+    if (email) notify('welcome', { user })
     return [201, { user: publicUser(user) }, startSession(user)]
   },
 
+  // Sign-in with mobile number OR email + password
   'POST /api/auth/signin/credentials': async (req) => {
-    const b = await body(req); const email = String(b.email || '').trim().toLowerCase()
+    const b = await body(req); const id = String(b.login ?? b.email ?? '').trim().toLowerCase()
     // Same limits & same generic error for every account (customer, staff or admin) — nothing reveals the role.
-    if (limited('login:' + email, 8, 15 * 60e3) || limited('loginip:' + clientIp(req), 20, 15 * 60e3)) return [429, { error: 'too_many_attempts' }]
-    const user = db.find('users', (u) => u.email === email)
+    if (limited('login:' + id, 8, 15 * 60e3) || limited('loginip:' + clientIp(req), 20, 15 * 60e3)) return [429, { error: 'too_many_attempts' }]
+    const user = id ? db.find('users', (u) => (PHONE.test(id) ? u.phone === id : u.email === id)) : null
     if (!user?.passwordHash) { verify('x', 'scrypt$00$00'); return [401, { error: 'CredentialsSignin' }] }
     if (!verify(String(b.password || ''), user.passwordHash)) return [401, { error: 'CredentialsSignin' }]
     return [200, { user: publicUser(user) }, startSession(user)]
-  },
-
-  // ── Phone OTP ──
-  'POST /api/auth/otp/request': async (req) => {
-    const b = await body(req); const phone = String(b.phone || '')
-    if (!PHONE.test(phone)) return [422, { error: 'validation', fields: { phone: 'invalid' } }]
-    if (limited('otp:' + phone, 3, 10 * 60e3) || limited('otpip:' + req.socket.remoteAddress, 10, 60 * 60e3)) return [429, { error: 'too_many_requests' }]
-    const code = String(crypto.randomInt(100000, 1000000))
-    db.remove('otps', (o) => o.phone === phone)
-    db.upsert('otps', { id: db.uid('otp_'), phone, codeHash: sha(code + phone), attempts: 0, expires: new Date(Date.now() + 5 * 60e3).toISOString() })
-    await notify('otp', { phone, code })
-    return [200, { sent: true, expiresIn: 300, ...(!isProd && !env.SMS_PROVIDER ? { devCode: code } : {}) }]
-  },
-  'POST /api/auth/otp/verify': async (req) => {
-    const b = await body(req); const phone = String(b.phone || ''); const o = db.find('otps', (x) => x.phone === phone)
-    if (!o || new Date(o.expires) < new Date()) return [400, { error: 'otp_expired' }]
-    if (o.attempts >= 5) return [429, { error: 'too_many_attempts' }]
-    if (o.codeHash !== sha(String(b.code || '') + phone)) { db.upsert('otps', { ...o, attempts: o.attempts + 1 }); return [401, { error: 'otp_invalid' }] }
-    db.remove('otps', (x) => x.phone === phone)
-    const s = getSession(req)
-    let user = s?._user || db.find('users', (u) => u.phone === phone)
-    if (s?._user) user = db.upsert('users', { ...user, phone, phoneVerified: true })                       // verifying phone on an existing account
-    else if (user) user = db.upsert('users', { ...user, phoneVerified: true, providers: [...new Set([...user.providers, 'phone'])] })
-    else { user = newUser({ name: b.name?.trim() || '', phone, phoneVerified: true, providers: ['phone'] }); notify('welcome', { user }) }
-    return [200, { user: publicUser(user), isNew: !user.name }, s ? {} : startSession(user)]
   },
 
   // ── Google OAuth (Authorization Code flow) ──
@@ -132,6 +111,30 @@ export const authRoutes = {
   'POST /api/auth/signout': (req) => {
     const tok = cookies(req)[COOKIE]; if (tok) db.remove('sessions', (s) => s.tokenHash === sha(tok))
     return [200, { ok: true }, { 'Set-Cookie': cookie(COOKIE, '', 0) }]
+  },
+
+  // ── Forgot password (the ONLY time email is used — only works if the account has an email) ──
+  'POST /api/auth/forgot': async (req) => {
+    const b = await body(req); const email = String(b.email || '').trim().toLowerCase()
+    if (!EMAIL.test(email)) return [422, { error: 'validation', fields: { email: 'invalid' } }]
+    if (limited('forgot:' + email, 3, 60 * 60e3) || limited('forgotip:' + clientIp(req), 10, 60 * 60e3)) return [429, { error: 'too_many_requests' }]
+    const user = db.find('users', (u) => u.email === email)
+    if (user) {
+      const token = crypto.randomBytes(32).toString('base64url')
+      db.remove('resets', (r) => r.userId === user.id)
+      db.upsert('resets', { id: db.uid('pr_'), userId: user.id, tokenHash: sha(token), expires: new Date(Date.now() + 30 * 60e3).toISOString() })
+      notify('password_reset', { user, url: `${APP_URL || 'http://localhost:5173'}/#/reset?token=${token}` })
+    }
+    return [200, { ok: true }]   // same answer whether or not the email exists
+  },
+  'POST /api/auth/reset': async (req) => {
+    const b = await body(req); const r = db.find('resets', (x) => x.tokenHash === sha(String(b.token || '')))
+    if (!r || new Date(r.expires) < new Date()) return [400, { error: 'reset_expired' }]
+    if (!b.password || String(b.password).length < 8) return [422, { error: 'validation', fields: { password: 'weak' } }]
+    const u = db.find('users', r.userId); if (!u) return [400, { error: 'reset_expired' }]
+    db.remove('resets', (x) => x.userId === u.id); db.remove('sessions', (s) => s.userId === u.id)   // log out everywhere
+    const user = db.upsert('users', { ...u, passwordHash: hash(String(b.password)), providers: [...new Set([...(u.providers || []), 'credentials'])] })
+    return [200, { user: publicUser(user) }, startSession(user)]
   },
 
   'POST /api/auth/password': async (req, url, p, { session }) => {

@@ -1,5 +1,6 @@
 // Moda Sweets API — zero-dependency Node server (swap for Next.js route handlers / Express later).
 // Run: node server/index.js   (PORT=8787). Vite proxies /api → here.
+import './env.js'
 import http from 'node:http'
 import crypto from 'node:crypto'
 import * as db from './db.js'
@@ -19,7 +20,9 @@ import { validateGiftBox } from '../src/lib/giftbox.js'
 import { getBundles } from '../src/lib/content.js'
 import { createPayment, verifyHmac, PAYMOB_MODE } from './paymob.js'
 
-seedIfEmpty(); hydrate(); bootstrapAdmin()
+// Startup: load DB (Supabase or files), seed an empty store, hydrate catalog, ensure first admin.
+let booted = null
+const boot = () => (booted ||= db.ready().then(async () => { seedIfEmpty(); hydrate(); bootstrapAdmin(); await db.flush() }).catch((e) => { booted = null; throw e }))
 const UPLOADS = path.join(path.dirname(new URL(import.meta.url).pathname), 'uploads')
 const save = (o) => db.upsert('orders', o)
 const find = (id) => db.find('orders', id)
@@ -179,7 +182,8 @@ const routes = {
   ...authRoutes, ...accountRoutes, ...adminAuthRoutes, ...adminRoutes,
 }
 
-http.createServer(async (req, res) => {
+/** Request handler — used by the local server below and by Vercel (api/index.js). */
+export async function handle(req, res) {
   const url = new URL(req.url, 'http://x')
   if (req.method === 'GET' && url.pathname.startsWith('/uploads/')) {
     const f = path.join(UPLOADS, path.basename(url.pathname)); const ext = path.extname(f).slice(1)
@@ -193,6 +197,12 @@ http.createServer(async (req, res) => {
     if (mt) { handler = h; param = mt[1] && decodeURIComponent(mt[1]); break }
   }
   if (!handler) return send(res, 404, { error: 'not_found' })
-  try { const [code, data, headers = {}] = await handler(req, url, param, { session: getSession(req) }); if (code === 302) { res.writeHead(302, headers); return res.end() } if (headers.raw) { const { raw, ...h } = headers; res.writeHead(code, h); return res.end(data) } send(res, code, data, { 'Cache-Control': 'no-store', ...headers }) }
+  try { await boot(); if (await db.sync()) hydrate() } catch (e) { console.error('db', e); return send(res, 503, { error: 'db_unavailable' }) }
+  try { const [code, data, headers = {}] = await handler(req, url, param, { session: getSession(req) }); await db.settle(); await db.flush(); if (code === 302) { res.writeHead(302, headers); return res.end() } if (headers.raw) { const { raw, ...h } = headers; res.writeHead(code, h); return res.end(data) } send(res, code, data, { 'Cache-Control': 'no-store', ...headers }) }
   catch (e) { console.error(e); send(res, 500, { error: 'server_error' }) }
-}).listen(process.env.PORT || 8787, '0.0.0.0', () => console.log(`API on :${process.env.PORT || 8787} · Paymob mode: ${PAYMOB_MODE}`))
+}
+
+if (!process.env.VERCEL) http.createServer(handle).listen(process.env.PORT || 8787, '0.0.0.0', async () => {
+  await boot().catch((e) => console.error('startup failed:', e.message))
+  console.log(`API on :${process.env.PORT || 8787} · Paymob mode: ${PAYMOB_MODE} · DB: ${db.remote ? 'Supabase' : 'local JSON files'}`)
+})

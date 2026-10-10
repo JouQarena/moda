@@ -28,7 +28,7 @@ export function Summary({ phone, showItems = false }) {
   // if cart changes and coupon no longer qualifies (e.g. below min), surface it
   useEffect(() => { if (coupon && quote.couponError) setErr(quote.couponError) }, [coupon, quote.couponError])
   const apply = async (e) => {
-    e.preventDefault(); setErr(null)
+    if (e && e.preventDefault) e.preventDefault(); setErr(null)
     const local = { code: String(code || '').trim().toUpperCase() }
     if (!local.code) return
     setBusy(true)
@@ -44,7 +44,8 @@ export function Summary({ phone, showItems = false }) {
       {coupon && !quote.couponError ? (
         <div className="flex justify-between items-center bg-green-50 text-green-800 rounded-xl px-4 py-2"><span>🏷️ {coupon}</span><button onClick={() => { setCoupon(''); setCode('') }} className="text-xs underline">{t('إزالة', 'Remove')}</button></div>
       ) : (
-        <form onSubmit={apply} className="flex gap-2"><input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null) }} placeholder={t('كود الخصم', 'Coupon code')} className="input !py-2 uppercase" /><button disabled={busy} className="btn-outline !px-4 !py-2">{busy ? '…' : t('تطبيق', 'Apply')}</button></form>
+        /* a div, not a form: the summary is rendered inside the checkout <form> and nested forms are invalid HTML */
+        <div className="flex gap-2"><input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null) }} onKeyDown={(e) => { if (e.key === 'Enter') apply() }} placeholder={t('كود الخصم', 'Coupon code')} className="input !py-2 uppercase" /><button type="button" onClick={() => apply()} disabled={busy} className="btn-outline !px-4 !py-2">{busy ? '…' : t('تطبيق', 'Apply')}</button></div>
       )}
       {err && <p className="text-xs text-red-700">{couponMsg(err, t)}</p>}
       {!showItems && <div><p className="text-xs text-ink/50 mb-1">{t('احسب التوصيل', 'Estimate delivery')}</p><AreaSelect value={areaId} onChange={setAreaId} className="!py-2" /></div>}
@@ -125,7 +126,7 @@ export default function Checkout() {
             {inp('name', t('الاسم الكامل *', 'Full name *'), { autoComplete: 'name' })}
             {inp('phone', t('رقم الموبايل * 01xxxxxxxxx', 'Mobile * 01xxxxxxxxx'), { type: 'tel', inputMode: 'numeric', maxLength: 11, autoComplete: 'tel', dir: 'ltr' })}
             {inp('email', t('البريد الإلكتروني (لتأكيد الطلب)', 'Email (for confirmation)'), { type: 'email', autoComplete: 'email', wide: true, dir: 'ltr' })}
-            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.notifySms} onChange={set('notifySms')} className="accent-choco" />{t('أرسل لي تحديثات الطلب عبر SMS والبريد', 'Send me order updates via SMS & email')}</label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.notifySms} onChange={set('notifySms')} className="accent-choco" />{t('أرسل لي تحديثات الطلب على البريد (إن وُجد)', 'Email me order updates (if provided)')}</label>
           </fieldset>
           <fieldset className="card p-6 grid sm:grid-cols-2 gap-4">
             <legend className="font-serif text-xl text-choco px-2">٢. {t('عنوان التوصيل', 'Delivery Address')}</legend>

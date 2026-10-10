@@ -35,6 +35,11 @@ export const templates = {
     sms: null, staff: true,
   }),
   otp: ({ code }) => ({ sms: `Moda Sweets: كود التحقق ${code} صالح لمدة ٥ دقائق. لا تشاركه مع أحد.` }),
+  password_reset: ({ user, url }) => ({
+    subject: 'إعادة تعيين كلمة المرور · Reset your password — Moda Sweets',
+    html: layout('Reset password', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">إعادة تعيين كلمة المرور</h1><p style="line-height:1.8">مرحباً ${esc(user.name || '')}، اضغط الزر لاختيار كلمة مرور جديدة. الرابط صالح لمدة ٣٠ دقيقة.<br/>Hi ${esc(user.name || '')}, tap the button to choose a new password. The link is valid for 30 minutes.</p><p style="text-align:center;margin:26px 0">${btn(url, 'كلمة مرور جديدة · New password')}</p><p style="font-size:12px;color:#888;line-height:1.7">لم تطلب ذلك؟ تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.<br/>Didn’t ask for this? Ignore this email — your password stays the same.</p>`),
+    sms: null,
+  }),
   welcome: ({ user }) => ({
     subject: 'أهلاً بك في مودا شوكليت 🍫 Welcome to Moda Sweets',
     html: layout('Welcome', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">أهلاً ${esc(user.name || '')} 🤍</h1><p style="line-height:1.8">سعداء بانضمامك! استخدم كود <b style="color:${C.gold}">MODA10</b> للحصول على خصم ١٠٪ على أول طلب.</p><p dir="ltr" style="color:#888;font-size:13px">Welcome! Use code MODA10 for 10% off your first order.</p><p style="text-align:center;margin-top:24px">${btn(APP() + '/#/shop', 'تسوق الآن · Shop now')}</p>`),

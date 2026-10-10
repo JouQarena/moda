@@ -94,3 +94,43 @@ Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names 
 - **Offers** are managed only in `/admin/offers` (percent / fixed per unit / bundle price; products or categories; start/end; active). Only active in-range offers show on `/offers` and the homepage (section hidden when none). Discounts are computed server-side in `/api/quote` and at checkout (bundles first, then the best single discount per unit) and shown as “Offer discount”.
 - **One login** at `/login`: admin/staff → `/admin`, customers → `/account`. Signup is always `customer`. `/api/admin/*` returns 403 for non-team users. First admin: set `ADMIN_EMAIL` + `ADMIN_PASSWORD` env vars, then promote others from Admin → Users.
 - Footer credit text lives in `src/i18n/{ar,en}.json`.
+
+## Deploying (Supabase + Vercel)
+1. Supabase → SQL Editor → run `supabase.sql` (creates the `docs` table + public `uploads` bucket).
+2. Vercel → import repo (root `moda`), Framework Vite, build `npm run build`, output `dist`. `vercel.json` routes `/api/*` to `api/index.js` (region fra1).
+3. Env vars: see `.env.example` (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`, `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, optional Paymob/Resend/SMS/Google).
+4. Optional: copy local data with `npm run migrate` (needs the Supabase vars in `.env`). Otherwise the store seeds itself on first request.
+Without `SUPABASE_URL` everything runs on local JSON files exactly as before.
+
+---
+
+## Testing
+
+Two automated suites live in `tests/`. Both exit non-zero on any failure.
+
+```bash
+npm i
+npm run dev                 # API on :8787, site on :5173
+python3 tests/api.py        # 127 checks: catalogue, pricing, checkout, auth, admin, security
+python3 tests/browser.py    # 143 checks: every page, AR/EN, mobile, SEO, admin UI
+```
+
+The browser suite needs Playwright: `pip install playwright && python3 -m playwright install chromium`
+(on Linux also `sudo python3 -m playwright install-deps chromium`). Screenshots are written to `tests/shots/`.
+
+Restart the dev server before each run — login rate limiting is held in memory, so a previous
+run can trip it and cascade into false failures.
+
+See [`tests/REPORT.md`](tests/REPORT.md) for the last full run: **270 checks, 0 failures**,
+including the three bugs that were found and fixed (nested `<form>` on checkout, missing
+per-page SEO on Home/Shop/Product, and an empty `alt` on the brand-story image).
+
+To smoke-test the production bundle locally:
+
+```bash
+npm run build
+npx vite preview --port 4173 --host 0.0.0.0 &   # serves dist/
+npm run api                                      # serves /api on :8787
+```
+
+Vercel does the same thing: `dist/` is served as static files and `api/index.js` handles `/api/*`.

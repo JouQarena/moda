@@ -6,12 +6,17 @@ import { Img, Reveal, SectionHead, ProductCard, Stars } from '../components/ui'
 import { useContent } from '../lib/useContent'
 import { getOffers } from '../lib/content'
 import { OfferCard } from './Content'
-import { SITE } from '../lib/site'
+import { SITE, localBusinessLd } from '../lib/site'
+import Seo from '../components/Seo'
 
 export default function Home() {
-  const { t } = useStore()
+  const { t, lang } = useStore()
+  const ld = { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Moda Sweets', alternateName: 'مودا شوكليت', url: typeof location !== 'undefined' ? location.origin : '' }, localBusinessLd()] }
   return (
     <>
+      <Seo title={lang === 'ar' ? 'شوكولاتة فاخرة مصنوعة يدوياً في القاهرة' : 'Handmade Luxury Chocolate in Cairo'}
+           description={lang === 'ar' ? 'مودا شوكليت — شوكولاتة فاخرة مصنوعة يدوياً في القاهرة. علب هدايا ٦–٢٤ قطعة، خط MODA PURE الطبيعي، وتوصيل مجاني فوق ١٠٠٠ ج.م داخل القاهرة.' : 'Moda Sweets — handmade luxury chocolate in Cairo. Gift boxes of 6–24 pieces, the all-natural MODA PURE line, and free delivery over 1000 EGP within Cairo.'}
+           jsonLd={ld} />
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div className="container-x grid lg:grid-cols-2 gap-10 items-center py-12 md:py-20">
@@ -72,7 +77,7 @@ export default function Home() {
 
       {/* STORY */}
       <section className="container-x py-14 grid md:grid-cols-2 gap-12 items-center">
-        <Reveal className="relative"><Img src={IMG.kitchen} alt="" className="w-full aspect-[4/3] rounded-3xl" /><div className="absolute -bottom-6 end-6 bg-gold text-choco rounded-2xl px-6 py-4 font-serif text-xl shadow-xl">{t('منذ ٢٠٢٠', 'Since 2020')}</div></Reveal>
+        <Reveal className="relative"><Img src={IMG.kitchen} alt={lang === 'ar' ? 'شوكولاتة مودا تُحضَّر يدوياً في مطبخنا بالقاهرة' : 'Moda chocolate being made by hand in our Cairo kitchen'} className="w-full aspect-[4/3] rounded-3xl" /><div className="absolute -bottom-6 end-6 bg-gold text-choco rounded-2xl px-6 py-4 font-serif text-xl shadow-xl">{t('منذ ٢٠٢٠', 'Since 2020')}</div></Reveal>
         <Reveal delay={150}>
           <p className="eyebrow mb-3">{t('قصتنا', 'Our Story')}</p>
           <h2 className="h-title">{t('من مطبخ صغير… إلى قلوبكم', 'From a small kitchen… to your heart')}</h2>

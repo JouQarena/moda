@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { PRODUCTS, CATEGORIES, IMG } from '../data'
 import { ProductCard, PageHero, Reveal } from '../components/ui'
+import Seo from '../components/Seo'
 
 export default function Shop() {
   const { t } = useStore()
@@ -19,6 +20,7 @@ export default function Shop() {
   const set = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n) }
   return (
     <>
+      <Seo title={t('المتجر', 'Shop')} description={t('تشكيلة مودا شوكليت المصنوعة يدوياً: داكن، بالحليب، أبيض، مكسرات، تمور وعلب هدايا. توصيل داخل القاهرة.', 'The Moda Sweets handmade collection: dark, milk, white, nuts, dates and gift boxes. Delivered across Cairo.')} image={IMG.box} />
       <PageHero title={t('المتجر', 'Shop')} sub={t('اكتشف تشكيلتنا المصنوعة يدوياً', 'Discover our handmade collection')} img={IMG.pieces} />
       <section className="container-x py-10">
         <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between mb-8">

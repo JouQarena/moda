@@ -11,7 +11,7 @@ import GiftBuilder from './pages/GiftBuilder'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import { OrderDone, MockPay, Track } from './pages/Order'
-import Login from './pages/Auth'
+import Login, { Forgot, Reset } from './pages/Auth'
 import Account from './pages/Account'
 import { setCatalog } from './data'
 import { setPricing } from './lib/pricing'
@@ -25,7 +25,7 @@ const Shop_ = () => (
     <Route path="/" element={<Home />} /><Route path="/shop" element={<Shop />} /><Route path="/product/:id" element={<Product />} />
     <Route path="/gift-builder" element={<GiftBuilder />} /><Route path="/cart" element={<Cart />} /><Route path="/checkout" element={<Checkout />} />
     <Route path="/offers" element={<Offers />} /><Route path="/about" element={<About />} /><Route path="/blog" element={<Blog />} /><Route path="/blog/:slug" element={<Post />} />
-    <Route path="/contact" element={<Contact />} /><Route path="/wishlist" element={<Wishlist />} /><Route path="/login" element={<Login />} /><Route path="/account" element={<Account />} /><Route path="/account/:tab" element={<Account />} /><Route path="/account/:tab/:id" element={<Account />} />
+    <Route path="/contact" element={<Contact />} /><Route path="/wishlist" element={<Wishlist />} /><Route path="/login" element={<Login />} /><Route path="/forgot" element={<Forgot />} /><Route path="/reset" element={<Reset />} /><Route path="/account" element={<Account />} /><Route path="/account/:tab" element={<Account />} /><Route path="/account/:tab/:id" element={<Account />} />
     <Route path="/order/:id" element={<OrderDone />} /><Route path="/pay/mock/:id" element={<MockPay />} /><Route path="/track" element={<Track />} /><Route path="/policy/:type" element={<Policy />} /><Route path="*" element={<Home />} />
   </Routes></Layout>
 )

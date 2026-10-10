@@ -11,9 +11,16 @@ import { hash, getSession, roleOf } from '../auth.js'
 export const ROLES = ['admin', 'staff']
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')
 const csrfFor = (sid) => crypto.createHmac('sha256', SECRET).update('csrf:' + sid).digest('base64url')
-export const publicAdmin = (u) => u && ({ id: u.id, email: u.email, name: u.name, role: roleOf(u), createdAt: u.createdAt, lastLoginAt: u.lastLoginAt || null })
+export const publicAdmin = (u) => u && ({ id: u.id, email: u.email, name: u.name, role: roleOf(u), owner: u.owner === true, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt || null })
 
-export function bootstrapAdmin() {
+// The boss: the first admin. Nobody can edit, demote or remove them (only they can edit their own name/password).
+export function ensureOwner() {
+  if (db.find('users', (u) => u.owner === true)) return
+  const first = db.filter('users', (u) => u.role === 'admin').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0]
+  if (first) db.upsert('users', { ...first, owner: true })
+}
+export function bootstrapAdmin() { bootstrapAdmin_(); ensureOwner() }
+function bootstrapAdmin_() {
   const envEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase(); const envPw = process.env.ADMIN_PASSWORD || ''
   if (db.find('users', (u) => u.role === 'admin') && !envEmail) return
   const email = envEmail || (isProd ? '' : 'admin@modasweets.com'); const password = envPw || (isProd ? '' : 'ModaAdmin#2026')
