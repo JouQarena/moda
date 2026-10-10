@@ -21,6 +21,10 @@ export default function Login() {
   const tab = 'email'; const [mode, setMode] = useState('login')
   const [f, setF] = useState({ name: '', email: '', phone: '', login: '', password: '' })
   const [err, setErr] = useState(sp.get('error') || ''); const [fields, setFields] = useState({}); const [busy, setBusy] = useState(false)
+  // Google sign-in is only offered when it is actually configured (GOOGLE_CLIENT_ID set) —
+  // otherwise the button would send the customer to a google_not_configured error.
+  const [googleOn, setGoogleOn] = useState(false)
+  useEffect(() => { api('/auth/providers').then((p) => setGoogleOn(!!p?.google?.enabled)).catch(() => setGoogleOn(false)) }, [])
   // Same login for everyone: staff/admin go to the dashboard, customers to their account (an explicit ?next= wins)
   useEffect(() => { if (authReady && user) nav(sp.get('next') || (['admin', 'staff'].includes(user.role) ? '/admin' : '/account'), { replace: true }) }, [user, authReady])
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setFields({ ...fields, [k]: null }); setErr('') }
@@ -38,8 +42,10 @@ export default function Login() {
         <h1 className="font-serif text-3xl text-choco text-center mt-3">{mode === 'register' ? t('إنشاء حساب', 'Create account') : t('أهلاً بعودتك', 'Welcome back')}</h1>
         <p className="text-center text-sm text-ink/50 mt-1 mb-6">{t('تابع طلباتك، احفظ عناوينك ومفضلتك', 'Track orders, save addresses & wishlist')}</p>
 
-        <button onClick={() => signIn('google', { callbackUrl: next })} className="btn w-full border border-choco/15 bg-white hover:bg-cream text-ink"><Google />{t('المتابعة باستخدام Google', 'Continue with Google')}</button>
-        <div className="flex items-center gap-3 my-5 text-xs text-ink/40"><span className="flex-1 h-px bg-choco/10" />{t('أو', 'or')}<span className="flex-1 h-px bg-choco/10" /></div>
+        {googleOn && <>
+          <button onClick={() => signIn('google', { callbackUrl: next })} className="btn w-full border border-choco/15 bg-white hover:bg-cream text-ink"><Google />{t('المتابعة باستخدام Google', 'Continue with Google')}</button>
+          <div className="flex items-center gap-3 my-5 text-xs text-ink/40"><span className="flex-1 h-px bg-choco/10" />{t('أو', 'or')}<span className="flex-1 h-px bg-choco/10" /></div>
+        </>}
 
         {err && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-xl px-4 py-2 mb-4">{t(...(ERR[err] || ERR.network))}</p>}
 

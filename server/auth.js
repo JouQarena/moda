@@ -49,7 +49,9 @@ export const authRoutes = {
 
   'GET /api/auth/providers': () => [200, {
     credentials: { id: 'credentials', name: 'Phone or email + password' },
-    google: { id: 'google', name: 'Google', mock: !env.GOOGLE_CLIENT_ID },
+    // `enabled: false` in production (no GOOGLE_CLIENT_ID) → the sign-in page hides the Google button
+    // instead of offering a button that would fail with google_not_configured.
+    google: { id: 'google', name: 'Google', enabled: !!env.GOOGLE_CLIENT_ID || !isProd, mock: !env.GOOGLE_CLIENT_ID && !isProd },
   }],
 
   // Sign-up: name + mobile + password. Email is optional — no email or SMS verification needed.

@@ -9,7 +9,9 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const env = process.env
-export const SUPABASE_URL = (env.SUPABASE_URL || '').replace(/\/+$/, '')
+// Tolerate a copy-pasted Data API / project URL: "…supabase.co", "…supabase.co/", "…supabase.co/rest/v1/"
+// all end up as "…supabase.co" — `rest()` appends /rest/v1/ itself, and doubling it returns PGRST125.
+export const SUPABASE_URL = (env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1(\/.*)?$/, '')
 const KEY = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_KEY || ''
 export const remote = !!(SUPABASE_URL && KEY)
 // Supabase's new keys (sb_secret_… / sb_publishable_…) are opaque tokens, NOT JWTs: the gateway rejects

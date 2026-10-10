@@ -1,4 +1,28 @@
-# Moda Sweets — pre-release test report
+# Moda Sweets — test report
+
+## Live site run — 2026-10-11 · https://moda-sweets.vercel.app
+
+Result: **76 checks passed, 0 failed** (`python3 tests/live.py`).
+
+Everything a shopper does works on the deployed site: all 17 pages, filters, cart, the MODA10
+coupon, a real COD order (order number issued), signup with mobile + optional email, sign-in
+with the mobile number, forgot-password, the contact form, AR/EN, mobile with no horizontal
+scroll, and SEO tags. No JavaScript errors and no unexpected failed requests.
+
+Two things are intentionally still blank because the shop's details have not been entered yet:
+the floating WhatsApp button, the footer contact block, the map and the shop fields inside
+`LocalBusiness` JSON-LD all stay hidden until **Admin → Settings** is filled in.
+
+**Google sign-in button** — fixed during this run: the button was shown unconditionally, so with no
+`GOOGLE_CLIENT_ID` a customer clicking it hit `google_not_configured`. `/api/auth/providers` now
+returns `google.enabled`, and the sign-in page only renders the button when it is true
+(always true in dev, where a mock account is used). Verified both states in the browser.
+
+The `/admin` gate is also verified: an anonymous visitor is bounced to `/#/login?next=/admin`.
+
+---
+
+
 
 Date of run: 2026-10-10 · branch state: ready for release
 
