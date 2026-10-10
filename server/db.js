@@ -12,7 +12,11 @@ const env = process.env
 export const SUPABASE_URL = (env.SUPABASE_URL || '').replace(/\/+$/, '')
 const KEY = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_KEY || ''
 export const remote = !!(SUPABASE_URL && KEY)
-export const sbHeaders = (extra = {}) => ({ apikey: KEY, Authorization: `Bearer ${KEY}`, ...extra })
+// Supabase's new keys (sb_secret_… / sb_publishable_…) are opaque tokens, NOT JWTs: the gateway rejects
+// them from the Authorization header. Only the legacy `eyJ…` service_role JWT may be sent there.
+// Both generations are accepted in the `apikey` header — the gateway mints an internal JWT for PostgREST.
+export const isLegacyJwt = /^eyJ/.test(KEY)
+export const sbHeaders = (extra = {}) => ({ apikey: KEY, ...(isLegacyJwt ? { Authorization: `Bearer ${KEY}` } : {}), ...extra })
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'db')
 if (!remote) fs.mkdirSync(DIR, { recursive: true })

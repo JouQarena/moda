@@ -14,7 +14,9 @@ for (const f of files) {
   if (!Array.isArray(rows) || !rows.length) continue
   const payload = rows.filter((r) => r && r.id).reverse().map((data, i) => ({ collection, id: String(data.id), data, deleted: false, updated_at: new Date(Date.parse(now) + i).toISOString() }))
   for (let i = 0; i < payload.length; i += 500) {
-    const r = await fetch(`${URL_}/rest/v1/docs?on_conflict=collection,id`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(payload.slice(i, i + 500)) })
+    // new sb_secret_ keys are not JWTs — Supabase rejects them from the Authorization header
+    const auth = /^eyJ/.test(KEY) ? { Authorization: `Bearer ${KEY}` } : {}
+    const r = await fetch(`${URL_}/rest/v1/docs?on_conflict=collection,id`, { method: 'POST', headers: { apikey: KEY, ...auth, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(payload.slice(i, i + 500)) })
     if (!r.ok) { console.error(`✗ ${collection}: ${r.status} ${await r.text()}`); process.exit(1) }
   }
   console.log(`✓ ${collection}: ${payload.length}`); total += payload.length

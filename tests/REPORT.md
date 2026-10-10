@@ -94,6 +94,19 @@ title/description and `Organization` / `Product` schema.
 4. **The dev default admin password** (`ModaAdmin#2026`) applies only when `ADMIN_PASSWORD`
    is unset and the app is not in production mode. On Vercel you set it yourself.
 
+## Email: Brevo (no domain needed)
+
+Resend's `onboarding@resend.dev` sender can only deliver to the address you signed up to Resend
+with, so it cannot be used for real customer password resets without buying and verifying a domain.
+
+Brevo is now supported as an alternative: 300 emails a day free, and it can send from a confirmed
+Gmail address, so no domain is required. Set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY=xkeysib-…` and
+`MAIL_FROM=Moda Sweets <yourname@gmail.com>`, then confirm that Gmail under Brevo → Senders & IPs.
+
+Verified with a mocked transport: the request goes to `https://api.brevo.com/v3/smtp/email` with the
+`api-key` header, the sender parsed from `MAIL_FROM`, and the reset link present in the HTML.
+`EMAIL_PROVIDER=resend` still works if you add a domain later.
+
 ## Before you deploy
 
 1. Fill in every `<...>` placeholder in `vercel.env` and paste it into Vercel.

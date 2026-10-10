@@ -197,7 +197,15 @@ export async function handle(req, res) {
     if (mt) { handler = h; param = mt[1] && decodeURIComponent(mt[1]); break }
   }
   if (!handler) return send(res, 404, { error: 'not_found' })
-  try { await boot(); if (await db.sync()) hydrate() } catch (e) { console.error('db', e); return send(res, 503, { error: 'db_unavailable' }) }
+  // Set DEBUG_DB=1 to include the underlying cause in the response (off by default — never leak internals).
+  try { await boot(); if (await db.sync()) hydrate() } catch (e) {
+    console.error('db', e)
+    return send(res, 503, { error: 'db_unavailable', ...(process.env.DEBUG_DB === '1' ? {
+      detail: String(e && e.message || e).slice(0, 400),
+      supabaseUrl: db.SUPABASE_URL || '(none)',
+      keyKind: !db.remote ? 'missing env vars' : db.isLegacyJwt ? 'legacy JWT (eyJ…)' : 'new key (sb_…)',
+    } : {}) })
+  }
   try { const [code, data, headers = {}] = await handler(req, url, param, { session: getSession(req) }); await db.settle(); await db.flush(); if (code === 302) { res.writeHead(302, headers); return res.end() } if (headers.raw) { const { raw, ...h } = headers; res.writeHead(code, h); return res.end(data) } send(res, code, data, { 'Cache-Control': 'no-store', ...headers }) }
   catch (e) { console.error(e); send(res, 500, { error: 'server_error' }) }
 }
