@@ -11,12 +11,12 @@ import { S, v, bad } from './validate.js'
 import { audit } from './audit.js'
 import { settings, saveSettings, hydrate, adjustStock, siteSettings, saveSiteSettings } from '../catalog.js'
 import { CATEGORIES } from '../../src/data.js'
-import { sanityEnabled } from '../../src/lib/sanity.js'
 import { publicOrder } from '../account.js'
 
 const ADMIN = ['admin'], ANY = ROLES
 export const STATUSES = ['pending_payment', 'new', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled']
 const FINAL = ['delivered', 'cancelled']
+const tNote = (paid) => (paid ? 'تم تأكيد التحويل · Transfer confirmed' : 'لم نتمكن من تأكيد التحويل · Transfer not confirmed')
 const UPLOADS = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'uploads')
 const now = () => new Date().toISOString()
 const cairoDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) // YYYY-MM-DD
@@ -94,7 +94,7 @@ function crud(name, coll, schema, { roles = ADMIN, idOf = () => db.uid(name[0] +
 }
 
 export const adminRoutes = {
-  'GET /api/admin/meta': guard(ANY, (req, url, p, { admin }) => [200, { sanity: sanityEnabled, studioUrl: process.env.SANITY_STUDIO_URL || null, statuses: STATUSES, areas: settings().areas, role: admin.role }]),
+  'GET /api/admin/meta': guard(ANY, (req, url, p, { admin }) => [200, { statuses: STATUSES, areas: settings().areas, role: admin.role }]),
 
   // ───── Dashboard ─────
   'GET /api/admin/dashboard': guard(ADMIN, () => {
@@ -141,6 +141,26 @@ export const adminRoutes = {
       ...(status === 'delivered' && o.payment.method === 'cod' ? { payment: { ...o.payment, status: 'paid', paidAt: now() } } : {}) })
     audit(req, admin, 'order.status', id, { status: o.status }, { status, note })
     notify('order_status', { order: updated, status })
+    return [200, { order: publicOrder(updated) }]
+  }),
+  // Manual payments (InstaPay transfer): the shop checks the receipt the customer uploaded, then confirms or rejects.
+  'POST /api/admin/orders/:id/payment': guard(ANY, async (req, url, id, { admin }) => {
+    const r = v({ status: S.oneOf(['paid', 'failed']), ref: S.str({ max: 60 }), note: S.str({ max: 200 }) }, await body(req)); if (!r.ok) return bad(r.fields)
+    const o = db.find('orders', id); if (!o) return [404, { error: 'not_found' }]
+    const { status, ref, note } = r.value
+    if (o.payment.method === 'cod') return [409, { error: 'cod_order' }]
+    if (o.payment.status === status) return [409, { error: 'same_status' }]
+    const at = now()
+    const paid = status === 'paid'
+    const updated = db.upsert('orders', { ...o, updatedAt: at,
+      payment: { ...o.payment, status, txnId: ref || null, paidAt: paid ? at : null, confirmedBy: admin.email },
+      // confirmed → the order leaves "awaiting payment"; rejected → it stays there and the reason is kept as a staff note
+      ...(paid && o.status === 'pending_payment'
+        ? { status: 'new', timeline: [...o.timeline, { status: 'new', at, note: note || tNote(paid), by: admin.role }] }
+        : paid ? {} : { staffNotes: [...(o.staffNotes || []), { text: note || tNote(paid), at, by: admin.email }] }),
+    })
+    audit(req, admin, 'order.payment', id, { status: o.payment.status }, { status, ref, note })
+    notify(paid ? 'order_confirmed' : 'payment_failed', updated)
     return [200, { order: publicOrder(updated) }]
   }),
   'POST /api/admin/orders/:id/note': guard(ANY, async (req, url, id, { admin }) => {
@@ -234,7 +254,7 @@ export const adminRoutes = {
   }),
 
   // ───── Blog ─────
-  'GET /api/admin/posts': guard(ADMIN, () => [200, { items: db.all('posts').sort((a, b) => String(b.publishedAt).localeCompare(a.publishedAt)).map((p) => ({ ...p, bodyText: { ar: fromBlocks(p.body?.ar), en: fromBlocks(p.body?.en) } })), sanity: sanityEnabled }]),
+  'GET /api/admin/posts': guard(ADMIN, () => [200, { items: db.all('posts').sort((a, b) => String(b.publishedAt).localeCompare(a.publishedAt)).map((p) => ({ ...p, bodyText: { ar: fromBlocks(p.body?.ar), en: fromBlocks(p.body?.en) } })) }]),
   ...(() => {
     const c = crud('posts', 'posts', postSchema, { idOf: (x) => 'post-' + x.slug, unique: 'slug' })
     // wrap create/update: body text (markdown-lite) → portable text blocks
@@ -284,6 +304,7 @@ export const adminRoutes = {
     const r = v({
       address: S.loc({ max: 200, req: false }), map: S.str({ max: 600, re: /^(https:\/\/[^\s<>"]+|-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?)$/ }),
       phone: S.str({ max: 30, re: /^\+?[\d\s()-]{6,30}$/ }), whatsapp: S.str({ max: 15, re: /^\d{8,15}$/ }), email: S.str({ max: 120, re: EMAIL }),
+      instapay: S.str({ max: 60, re: /^[A-Za-z0-9._@+-]{4,60}$/ }),   // "name@instapay" or the linked mobile number
       social: S.obj({ instagram: https, facebook: https, tiktok: https }), hours: S.loc({ max: 120, req: false }),
     }, await body(req))
     if (!r.ok) return bad(r.fields)

@@ -1,6 +1,7 @@
 // Editable catalog & content stored in the DB (seeded once from the code defaults).
 // After every admin edit we call hydrate() so pricing.js / data.js / giftbox.js (shared with the browser) see live values.
 import * as db from './db.js'
+import { PAYMOB_MODE } from './paymob.js'
 import { PRODUCTS, FILLINGS, BOX_SIZES, setCatalog } from '../src/data.js'
 import { AREAS, COUPONS, FREE_SHIP, FLAT_FEE, ICE_NOTE, setPricing } from '../src/lib/pricing.js'
 import * as seed from '../src/content/seed.js'
@@ -8,7 +9,7 @@ import { setLocalSource } from '../src/lib/content.js'
 
 const SETTINGS_ID = 'store'
 const SITE_ID = 'site' // ONE record holding address & contact info (edited in /admin → Settings)
-const SITE_DEFAULT = { address: { ar: '', en: '' }, map: '', phone: '', whatsapp: '', email: '', social: { instagram: '', facebook: '', tiktok: '' }, hours: { ar: '', en: '' } }
+const SITE_DEFAULT = { address: { ar: '', en: '' }, map: '', phone: '', whatsapp: '', email: '', instapay: '', social: { instagram: '', facebook: '', tiktok: '' }, hours: { ar: '', en: '' } }
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
 export function seedIfEmpty() {
@@ -53,7 +54,7 @@ export function hydrate() {
   setPricing({ areas: s.areas, flatFee: s.flatFee, freeShip: s.freeShip, iceNote: s.iceNote, coupons, offers: db.filter('offers', (o) => o.discountType).map(offerFields) })
 }
 
-// Content source for src/lib/content.js when Sanity is not configured
+// Content source for src/lib/content.js (posts, policies, about — edited in /admin)
 setLocalSource({
   offers: () => liveOffers().sort((a, b) => String(a.endsAt || '9').localeCompare(String(b.endsAt || '9'))),
   settings: () => siteSettings(),
@@ -70,6 +71,8 @@ export function publicCatalog() {
       .map(({ stock, ...p }) => ({ ...p, img: p.images?.[0] || p.img, inStock: stock == null || stock > 0, lowStock: stock != null && stock > 0 && stock <= (s.lowStock || 10) ? stock : null })),
     site: siteSettings(), offers: db.filter('offers', (o) => o.active === true && o.discountType && (!o.endsAt || new Date(o.endsAt) > new Date())).map(offerFields), // incl. scheduled ones; computeTotals checks the dates
     fillings: s.fillings, boxSizes: s.boxSizes, shipping: { areas: s.areas.filter((a) => a.active !== false), flatFee: s.flatFee, freeShip: s.freeShip, iceNote: s.iceNote },
+    // card/wallet via Paymob is only offered when real keys exist; otherwise COD + InstaPay transfer only
+    payments: { card: PAYMOB_MODE === 'live', paymob: PAYMOB_MODE },
     reviewsSummary: Object.fromEntries(Object.entries(db.filter('reviews', (r) => r.status === 'approved').reduce((m, r) => ((m[r.productId] ||= []).push(r.stars), m), {})).map(([k, v]) => [k, { count: v.length, avg: Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 }])),
   }
 }

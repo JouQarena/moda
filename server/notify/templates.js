@@ -1,10 +1,10 @@
-// Bilingual (AR primary) email + SMS templates. SMS kept ≤ 160 Latin / 70 Arabic chars per segment where possible.
+// Bilingual (AR primary) email templates. No SMS anywhere in this shop — updates go by email and WhatsApp.
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const egp = (n) => `${Number(n).toLocaleString('en-US')} EGP`
 const STATUS = {
   new: ['استلمنا طلبك', 'Order received', '📝'], confirmed: ['تم تأكيد طلبك', 'Order confirmed', '✓'], preparing: ['طلبك قيد التحضير يدوياً', 'Your order is being handcrafted', '🍫'],
   out_for_delivery: ['طلبك في الطريق إليك', 'Your order is on its way', '🚚'], delivered: ['تم توصيل طلبك', 'Your order was delivered', '🎁'],
-  cancelled: ['تم إلغاء طلبك', 'Your order was cancelled', '✕'],
+  cancelled: ['تم إلغاء طلبك', 'Your order was cancelled', '✕']
 }
 export const STATUS_LABELS = STATUS
 const APP = () => process.env.APP_URL || 'http://localhost:5173'
@@ -31,31 +31,25 @@ ${o.totals.discount ? `<tr><td style="color:green">خصم (${o.totals.coupon})</
 export const templates = {
   contact_message: ({ message: m }) => ({
     subject: `📩 رسالة جديدة من ${m.name} — ${m.topic}`,
-    html: layout('New message', `<h2 style="color:${C.choco}">رسالة جديدة من نموذج التواصل</h2><p><b>${esc(m.name)}</b> · ${esc(m.email)} · ${esc(m.phone)}</p><p style="background:${C.cream};padding:14px;border-radius:10px;white-space:pre-wrap">${esc(m.message)}</p>`),
-    sms: null, staff: true,
+    html: layout('New message', `<h2 style="color:${C.choco}">رسالة جديدة من نموذج التواصل</h2><p><b>${esc(m.name)}</b> · ${esc(m.email)} · ${esc(m.phone)}</p><p style="background:${C.cream};padding:14px;border-radius:10px;white-space:pre-wrap">${esc(m.message)}</p>`)
   }),
-  otp: ({ code }) => ({ sms: `Moda Sweets: كود التحقق ${code} صالح لمدة ٥ دقائق. لا تشاركه مع أحد.` }),
   password_reset: ({ user, url }) => ({
     subject: 'إعادة تعيين كلمة المرور · Reset your password — Moda Sweets',
-    html: layout('Reset password', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">إعادة تعيين كلمة المرور</h1><p style="line-height:1.8">مرحباً ${esc(user.name || '')}، اضغط الزر لاختيار كلمة مرور جديدة. الرابط صالح لمدة ٣٠ دقيقة.<br/>Hi ${esc(user.name || '')}, tap the button to choose a new password. The link is valid for 30 minutes.</p><p style="text-align:center;margin:26px 0">${btn(url, 'كلمة مرور جديدة · New password')}</p><p style="font-size:12px;color:#888;line-height:1.7">لم تطلب ذلك؟ تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.<br/>Didn’t ask for this? Ignore this email — your password stays the same.</p>`),
-    sms: null,
+    html: layout('Reset password', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">إعادة تعيين كلمة المرور</h1><p style="line-height:1.8">مرحباً ${esc(user.name || '')}، اضغط الزر لاختيار كلمة مرور جديدة. الرابط صالح لمدة ٣٠ دقيقة.<br/>Hi ${esc(user.name || '')}, tap the button to choose a new password. The link is valid for 30 minutes.</p><p style="text-align:center;margin:26px 0">${btn(url, 'كلمة مرور جديدة · New password')}</p><p style="font-size:12px;color:#888;line-height:1.7">لم تطلب ذلك؟ تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.<br/>Didn’t ask for this? Ignore this email — your password stays the same.</p>`)
   }),
   welcome: ({ user }) => ({
     subject: 'أهلاً بك في مودا شوكليت 🍫 Welcome to Moda Sweets',
-    html: layout('Welcome', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">أهلاً ${esc(user.name || '')} 🤍</h1><p style="line-height:1.8">سعداء بانضمامك! استخدم كود <b style="color:${C.gold}">MODA10</b> للحصول على خصم ١٠٪ على أول طلب.</p><p dir="ltr" style="color:#888;font-size:13px">Welcome! Use code MODA10 for 10% off your first order.</p><p style="text-align:center;margin-top:24px">${btn(APP() + '/#/shop', 'تسوق الآن · Shop now')}</p>`),
-    sms: null,
+    html: layout('Welcome', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0 0 12px">أهلاً ${esc(user.name || '')} 🤍</h1><p style="line-height:1.8">سعداء بانضمامك! استخدم كود <b style="color:${C.gold}">MODA10</b> للحصول على خصم ١٠٪ على أول طلب.</p><p dir="ltr" style="color:#888;font-size:13px">Welcome! Use code MODA10 for 10% off your first order.</p><p style="text-align:center;margin-top:24px">${btn(APP() + '/#/shop', 'تسوق الآن · Shop now')}</p>`)
   }),
   order_confirmed: ({ order: o }) => ({
     subject: `استلمنا طلبك #${o.id} – Moda Sweets`,
     html: layout('Order received', `<h1 style="font-family:Georgia,serif;color:${C.choco};margin:0">شكراً ${esc(o.customer.name)}!</h1><p style="line-height:1.8">استلمنا طلبك <b>#${o.id}</b> وسنقوم بتأكيده قريباً، ومن المتوقع أن يصلك خلال ${o.totals.area?.eta === 2 ? '٤٨' : '٢٤'} ساعة إلى ${esc(o.address.street)}، ${o.totals.area?.ar || ''}.</p>
-      <p style="font-size:13px;color:#666">الدفع: ${o.payment.method === 'cod' ? 'عند الاستلام' : 'مدفوع إلكترونياً ✓'}</p>${itemsTable(o)}
-      <p style="background:${C.cream};padding:12px;border-radius:10px;font-size:12px">❄️ يُشحن طلبك في صندوق ثلج عازل للحفاظ على الشوكولاتة.</p><p style="text-align:center;margin-top:24px">${btn(`${APP()}/#/order/${o.id}`, 'تتبع الطلب · Track order')}</p>`),
-    sms: `Moda Sweets: استلمنا طلبك #${o.id} بقيمة ${o.totals.total} ج.م. تتبع: ${APP()}/#/track?id=${o.id}`,
+      <p style="font-size:13px;color:#666">الدفع: ${o.payment.method === 'cod' ? 'عند الاستلام' : o.payment.status === 'paid' ? 'مدفوع إلكترونياً ✓' : o.payment.method === 'instapay' ? 'تحويل إنستاباي — بانتظار تأكيد التحويل' : 'بانتظار تأكيد الدفع'}</p>${itemsTable(o)}
+      <p style="background:${C.cream};padding:12px;border-radius:10px;font-size:12px">❄️ يُشحن طلبك في صندوق ثلج عازل للحفاظ على الشوكولاتة.</p><p style="text-align:center;margin-top:24px">${btn(`${APP()}/#/order/${o.id}`, 'تتبع الطلب · Track order')}</p>`)
   }),
   payment_failed: ({ order: o }) => ({
     subject: `لم يكتمل الدفع للطلب #${o.id}`,
-    html: layout('Payment failed', `<h2 style="color:${C.choco}">لم تكتمل عملية الدفع</h2><p>طلبك #${o.id} محفوظ. يمكنك إعادة المحاولة أو اختيار الدفع عند الاستلام.</p><p style="text-align:center">${btn(`${APP()}/#/order/${o.id}`, 'إكمال الطلب · Complete order')}</p>`),
-    sms: `Moda Sweets: لم يكتمل الدفع لطلبك #${o.id}. أكمل طلبك: ${APP()}/#/order/${o.id}`,
+    html: layout('Payment failed', `<h2 style="color:${C.choco}">لم تكتمل عملية الدفع</h2><p>طلبك #${o.id} محفوظ. يمكنك إعادة المحاولة أو اختيار الدفع عند الاستلام.</p><p style="text-align:center">${btn(`${APP()}/#/order/${o.id}`, 'إكمال الطلب · Complete order')}</p>`)
   }),
   order_status: ({ order: o, status }) => {
     const [ar, en, icon] = STATUS[status] || [status, status, '•']
@@ -63,8 +57,7 @@ export const templates = {
       subject: `${icon} ${ar} #${o.id} · ${en}`,
       html: layout(en, `<p style="font-size:42px;text-align:center;margin:0">${icon}</p><h1 style="font-family:Georgia,serif;color:${C.choco};text-align:center">${ar}</h1><p dir="ltr" style="text-align:center;color:#888">${en} — #${o.id}</p>
         ${status === 'out_for_delivery' ? '<p style="text-align:center">المندوب في الطريق، يرجى إبقاء هاتفك متاحاً.</p>' : ''}${status === 'delivered' ? `<p style="text-align:center">نتمنى أن تستمتع بها! شاركنا رأيك ⭐</p>` : ''}
-        <p style="text-align:center;margin-top:24px">${btn(`${APP()}/#/order/${o.id}`, 'عرض الطلب · View order')}</p>`),
-      sms: `Moda Sweets: ${ar} #${o.id}.${status === 'out_for_delivery' ? ' يرجى إبقاء هاتفك متاحاً.' : ''}${status === 'delivered' ? ' بالهنا والشفا 🍫' : ''}`,
+        <p style="text-align:center;margin-top:24px">${btn(`${APP()}/#/order/${o.id}`, 'عرض الطلب · View order')}</p>`)
     }
-  },
+  }
 }

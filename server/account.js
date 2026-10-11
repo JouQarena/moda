@@ -24,7 +24,7 @@ export const accountRoutes = {
     if (b.name !== undefined) { if (b.name.trim().length < 2) errors.name = 'required'; else patch.name = b.name.trim().slice(0, 60) }
     if (b.email !== undefined && b.email !== u.email) { const e = b.email.trim().toLowerCase(); if (!EMAIL.test(e)) errors.email = 'invalid'; else if (db.find('users', (x) => x.email === e && x.id !== u.id)) errors.email = 'taken'; else patch.email = e }
     if (b.phone !== undefined && b.phone !== u.phone) { if (b.phone && !PHONE.test(b.phone)) errors.phone = 'invalid'; else if (b.phone && db.find('users', (x) => x.phone === b.phone && x.id !== u.id)) errors.phone = 'taken'; else { patch.phone = b.phone; patch.phoneVerified = false } }
-    if (b.prefs) patch.prefs = { email: !!b.prefs.email, sms: !!b.prefs.sms, marketing: !!b.prefs.marketing }
+    if (b.prefs) patch.prefs = { email: !!b.prefs.email, marketing: !!b.prefs.marketing }
     if (Object.keys(errors).length) return [422, { error: 'validation', fields: errors }]
     return [200, { user: publicUser(save(u, patch)) }]
   }),

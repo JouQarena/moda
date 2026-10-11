@@ -9,7 +9,7 @@ npm run build    # static build in /dist → deploy to Vercel / Netlify
 ```
 
 ## Structure
-- `src/data.js` – products, fillings, box sizes, offers, coupons, blog (mirrors `cms/schemas` for Sanity)
+- `src/data.js` – products, fillings, box sizes, offers, coupons, blog (seeded into the DB, then edited in `/admin`)
 - `src/store.jsx` – language, cart, wishlist, user, orders (localStorage)
 - `src/components/` – Layout (header, cart drawer, footer, WhatsApp FAB), UI primitives
 - `src/pages/` – Home, Shop, Product, GiftBuilder, Cart, Checkout, Offers, About, Blog, Contact, Account, Track, Policies
@@ -17,10 +17,10 @@ npm run build    # static build in /dist → deploy to Vercel / Netlify
 ## Production integration points
 | Feature | Where | Suggested service |
 |---|---|---|
-| CMS | `src/data.js` | Sanity (schema in `cms/schemas`) |
-| Payments (Visa / wallets) | `Checkout.jsx › submit` | Paymob / Fawry / Kashier |
-| Email + SMS notifications | `store.jsx › placeOrder` | Resend + Twilio / Victory Link |
-| Auth & orders | `Login`, `Account` | Supabase / NextAuth |
+| Content | `/admin` → Blog / Offers / Settings | edited in the admin, stored in the DB |
+| Payments | `Checkout.jsx › submit` | Cash on delivery + InstaPay transfer, or Paymob for cards |
+| Order emails | `server/notify/` | Brevo (300/day free, no domain needed) |
+| Database | `server/db.js` | Supabase (or local JSON files while developing) |
 | Analytics | `index.html` (gtag snippet) | Google Analytics 4 |
 | Instagram feed | `Home.jsx` | Behold.so / IG Graph API |
 
@@ -35,28 +35,36 @@ Edit `CONTACT.whatsapp` in `src/data.js` with the real number. Demo coupons: MOD
   Demo: `MODA10` (first order) · `DAILY20` (min 80) · `RAMADAN15` (min 300) · `EID10` (min 200) · `SAVE50` (min 500) · `FREESHIP` (min 300).
 - **API** – `POST /api/quote`, `POST /api/coupons/validate`, `POST /api/orders`, `GET /api/orders/:id`, `GET /api/orders?userId=`,
   `POST /api/orders/:id/retry`, `POST /api/payments/paymob/webhook`, `GET /api/payments/paymob/return`, `POST /api/payments/mock/complete`.
-- **Paymob** – `server/paymob.js`. No `PAYMOB_API_KEY` → **mock mode** (`/#/pay/mock/:id` simulates success/decline).
-  Copy `.env.example` → `.env` with Paymob *test* keys for the real sandbox; set the two callback URLs in the Paymob dashboard. HMAC-SHA512 verified.
-- **Orders** stored in `server/db/orders.json` (swap for Postgres/Supabase). Notifications in `server/notify.js` (Resend + SMS webhook).
+- **Payments — how the shop actually takes money** (see also *Payments* below):
+  - **Cash on delivery** – always on. Order starts as `new`.
+  - **InstaPay bank transfer** – the customer transfers the total to the address published in
+    **Admin → Settings → InstaPay**, then uploads a photo of the receipt at checkout. Order starts
+    as `pending_payment`; the shop opens **Admin → Orders → the order**, looks at the receipt and
+    presses *تأكيد استلام التحويل* (confirm) or *رفض* (reject). Confirming moves the order to `new`
+    and emails the customer. No gateway, no fees, no keys.
+  - **Card / mobile wallet (Paymob)** – `server/paymob.js`, shown at checkout **only when
+    `PAYMOB_API_KEY` is really set** (`/api/catalog → payments.card`). With no keys the option is
+    hidden rather than faked. Live keys: copy `.env.example` → `.env`, set the two callback URLs in
+    the Paymob dashboard. HMAC-SHA512 verified. Without a key the API runs in **mock mode**
+    (`/#/pay/mock/:id` simulates success/decline) for development.
+- **Orders** stored in `server/db/orders.json` (or Supabase in production). Order emails in `server/notify/`.
 
 ## Phase 5 — Auth, account & notifications
 Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names and session shape, and an httpOnly session cookie.
-- Ways to sign in: **email + password** (passwords hashed with scrypt), **phone + SMS code** (6 digits, valid 5 min, max 5 tries, rate-limited) and **Google**. Google uses a test login in development until `GOOGLE_CLIENT_ID` is set.
+- One way to sign in: **mobile number or email + password** (passwords hashed with scrypt). No email
+  confirmation, no SMS codes, no social login — most customers here only have a phone number.
 - After sign-in, earlier guest orders with the same verified phone or email are added to the account. The guest wishlist is merged into the account's.
 - An order's full details are only shown to its owner or to someone with the link from the confirmation message (which carries a private key). Anyone else sees the status timeline only.
 - Account area at `/#/account`: overview, orders (with status timeline and "order again"), wishlist, addresses (Cairo only, one default) and profile (notification settings, password, notification history).
-- Notifications in `server/notify/`:
-  - Bilingual email and SMS templates.
-  - Email is sent through Resend, or saved to a local outbox in development.
-  - SMS goes through Twilio or any local gateway via a webhook, or is printed to the log in development.
+- Notifications in `server/notify/` (email only — this shop never sends SMS, it costs money):
+  - Bilingual email templates.
+  - Email goes through Brevo, or is saved to a local outbox in development (previewed in `/#/admin`).
   - Each send retries up to 3 times, every attempt is recorded, and the customer's preferences are respected.
-- Staff console at `/#/admin` (header `x-admin-token`): move an order to its next status, which sends email + SMS, and preview the emails.
+- Staff console at `/#/admin` (role-checked server-side): move an order to its next status, which emails the customer (when they gave an email) and shows on their tracking timeline.
 
-## Phase 6 — Content pages (Sanity)
-- Studio: `cms/` (schemas: offer, bundle, post, policy, about, settings, product). `cd cms && npm i && npx sanity dev`.
-- Content layer `src/lib/content.js` — GROQ over Sanity CDN when `VITE_SANITY_PROJECT_ID` is set, else local seed (`src/content/seed.js`). Same shapes either way.
-- Import seed into Sanity: `node cms/seed-export.js > seed.ndjson && cd cms && npx sanity dataset import ../seed.ndjson production`.
-- Bundles are priced server-side from the CMS (`catalog.bundles`), so client prices can't be spoofed; `freeDelivery` bundles zero the shipping.
+## Phase 6 — Content pages
+- Content layer `src/lib/content.js` — the seed in `src/content/seed.js` for the first run, then whatever is edited in `/admin` (blog posts, policies, About).
+- Bundles are priced server-side (`catalog.bundles`), so client prices can't be spoofed; `freeDelivery` bundles zero the shipping.
 - Pages: Offers (daily countdown to Cairo midnight, one-tap coupon apply, Ramadan/Eid bundles), About, Blog list (featured + categories + search) and post (Portable Text, recipe card, TOC, JSON-LD, related), Contact (validated form → `POST /api/contact` → staff email; honeypot + rate limit; WhatsApp, Maps embed, socials), Policies (returns / terms / privacy with TOC).
 
 ## Phase 7 — Admin dashboard (`/#/admin`)
@@ -79,9 +87,9 @@ Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names 
 **Audit log:** records every create, edit and delete, every status change, every price change (`*.price_change`), every sign-in and every export.
 
 **Order flow:**
-- Cash on delivery starts as `new`; online payments start as `pending_payment` and become `new` once paid.
+- Cash on delivery starts as `new`; transfers and online payments start as `pending_payment` and become `new` once paid (`POST /api/admin/orders/:id/payment` for transfers, Paymob webhook for cards).
 - Admin moves the order through `confirmed → preparing → out_for_delivery → delivered`.
-- Each step emails/SMSes the customer and appears on their tracking timeline.
+- Each step emails the customer (when they gave an email) and appears on their tracking timeline.
 - Stock is reserved when the order is placed and released if it is cancelled.
 
 **Storage:**
@@ -98,11 +106,40 @@ Auth lives in `server/auth.js`. It works like NextAuth: the same endpoint names 
 ## Deploying (Supabase + Vercel)
 1. Supabase → SQL Editor → run `supabase.sql` (creates the `docs` table + public `uploads` bucket).
 2. Vercel → import repo (root `moda`), Framework Vite, build `npm run build`, output `dist`. `vercel.json` routes `/api/*` to `api/index.js` (region fra1).
-3. Env vars: see `.env.example` (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`, `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, optional Paymob/Resend/SMS/Google).
+3. Env vars: see `.env.example` (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SESSION_SECRET`, `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, optional Paymob + Brevo email). No SMS provider is used.
 4. Optional: copy local data with `npm run migrate` (needs the Supabase vars in `.env`). Otherwise the store seeds itself on first request.
 Without `SUPABASE_URL` everything runs on local JSON files exactly as before.
 
 ---
+
+## Signing in is a layer, not a page
+
+The store is always the first screen. There is no standalone login page: pressing the account icon
+(or *حسابي* on mobile) opens the sign-in dialog **over the shop**, and closing it puts the shopper
+straight back to browsing or to their cart.
+
+- `/#/login` (an old bookmark) and `/#/admin` while signed out both land on the shop with the
+  dialog already open — nobody is dropped on a bare authentication screen.
+- With `?next=/checkout` the dialog opens on the checkout page instead, so a signed-out shopper
+  never loses their cart.
+- After signing in: staff and admins go to `/admin`, customers to their account, and anyone who was
+  heading somewhere specific (`?next=…`) carries straight on there.
+
+## Payments
+
+Two ways to get paid, both free to run:
+
+| Method | What the customer does | What the shop does |
+|---|---|---|
+| Cash on delivery | pays the courier | nothing — the order is already `new` |
+| InstaPay transfer | transfers to the published address, uploads the receipt | opens the order in `/admin` and confirms (or rejects) it |
+
+The InstaPay receipt is shrunk in the browser (max 1400 px, JPEG) and stored **inside the order
+record**, so no object storage or extra service is needed. The address itself lives in
+**Admin → Settings**; leave it empty and the transfer option simply disappears from checkout.
+
+Card payments through Paymob are wired up and will appear automatically once `PAYMOB_API_KEY` is
+set — until then they are hidden, so nobody is sent to a fake gateway.
 
 ## Testing
 

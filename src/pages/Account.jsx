@@ -126,7 +126,7 @@ function Addresses() {
 
 function Profile() {
   const { t, user, refreshSession, notify } = useStore()
-  const [f, setF] = useState({ name: user.name || '', email: user.email || '', phone: user.phone || '', prefs: user.prefs || { email: true, sms: true, marketing: false } })
+  const [f, setF] = useState({ name: user.name || '', email: user.email || '', phone: user.phone || '', prefs: user.prefs || { email: true, marketing: false } })
   const [errors, setErrors] = useState({}); const [pw, setPw] = useState({ current: '', next: '' }); const [pwMsg, setPwMsg] = useState(''); const [log, setLog] = useState([])
   useEffect(() => { api('/account/notifications').then((r) => setLog(r.notifications)).catch(() => {}) }, [])
   const save = async (e) => { e.preventDefault(); setErrors({}); try { await api('/account/profile', { method: 'PATCH', body: f }); await refreshSession(); notify(t('تم الحفظ ✓', 'Saved ✓')) } catch (err) { setErrors(err.data?.fields || {}) } }
@@ -140,12 +140,12 @@ function Profile() {
         <div><input className="input" placeholder={t('الاسم', 'Name')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />{errors.name && <p className="text-xs text-red-700">{t('مطلوب', 'Required')}</p>}</div>
         <div><input className="input" dir="ltr" type="email" placeholder="email@example.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />{errors.email && <p className="text-xs text-red-700">{errors.email === 'taken' ? t('البريد مستخدم', 'Email in use') : t('بريد غير صحيح', 'Invalid email')}</p>}</div>
         <div><input className="input" dir="ltr" maxLength={11} placeholder="01xxxxxxxxx" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />{errors.phone && <p className="text-xs text-red-700">{t('رقم غير صحيح', 'Invalid number')}</p>}</div>
-        <p className="text-xs text-ink/50 self-center">{t('طرق الدخول', 'Sign-in methods')}: {(user.providers || []).map((p) => ({ credentials: 'Email', phone: 'SMS', google: 'Google' }[p])).join(' · ')}</p>
+        <p className="text-xs text-ink/50 self-center">{t('طريقة الدخول', 'Sign-in method')}: {t('رقم الموبايل أو البريد + كلمة المرور', 'Mobile or email + password')}</p>
       </div>
       <h3 className="font-serif text-xl text-choco pt-2">{t('تفضيلات الإشعارات', 'Notification preferences')}</h3>
       {toggle('email', 'تحديثات الطلب عبر البريد', 'Order updates by email', t('التحضير، الشحن، التوصيل', 'Preparing, shipping, delivered'))}
       {toggle('marketing', 'العروض والجديد', 'Offers & news', t('عروض رمضان والعيد والمنتجات الجديدة', 'Ramadan/Eid offers and new products'))}
-      <p className="text-[11px] text-ink/40">{t('رسائل تأكيد الطلب ورموز التحقق تُرسل دائماً.', 'Order confirmations and verification codes are always sent.')}</p>
+      <p className="text-[11px] text-ink/40">{t('رسائل تأكيد الطلب تُرسل دائماً.', 'Order confirmations are always sent.')}</p>
       <button className="btn-primary">{t('حفظ التغييرات', 'Save changes')}</button>
     </form>
     <form onSubmit={changePw} className="card p-6 space-y-3">

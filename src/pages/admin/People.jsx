@@ -54,8 +54,7 @@ function Blog() {
   const { t, lang } = useStore(); const { data, reload } = useLoad('/posts'); const meta = useLoad('/meta').data; const [edit, setEdit] = useState(null)
   if (!data) return <Spinner />
   return <>
-    <PageTitle title={t('المدونة', 'Blog')} actions={<>{meta?.sanity && meta.studioUrl && <a href={meta.studioUrl} target="_blank" rel="noreferrer" className="inline-flex items-center px-4 py-2 rounded-xl text-sm border border-choco/15 bg-white text-choco">Sanity Studio ↗</a>}<Btn onClick={() => setEdit('new')}>＋ {t('مقال', 'Post')}</Btn></>} />
-    {data.sanity && <p className="mb-4 text-sm bg-gold/10 text-choco rounded-xl px-4 py-3">⚠️ {t('Sanity مفعل: المتجر يعرض مقالات Sanity. المقالات هنا محلية (احتياطية).', 'Sanity is configured: the storefront shows Sanity posts. Posts here are the local fallback.')}</p>}
+    <PageTitle title={t('المدونة', 'Blog')} actions={<Btn onClick={() => setEdit('new')}>＋ {t('مقال', 'Post')}</Btn>} />
     <Card><Table head={[t('المقال', 'Post'), t('التصنيف', 'Category'), t('التاريخ', 'Date'), t('الحالة', 'State'), '']}>{data.items.map((p) => <tr key={p.id} className="hover:bg-cream/60"><Td><div className="flex items-center gap-3">{p.cover && <img src={p.cover} alt="" className="w-12 h-10 rounded-lg object-cover" />}<button onClick={() => setEdit(p)} className="text-start text-choco hover:text-gold font-medium">{t(p.title)}</button></div></Td><Td className="text-xs">{p.category}</Td><Td className="text-xs">{String(p.publishedAt).slice(0, 10)}</Td><Td><span className={`text-[11px] px-2 py-0.5 rounded-full ${p.published ? 'bg-green-50 text-green-800' : 'bg-ink/5 text-ink/50'}`}>{p.published ? t('منشور', 'Published') : t('مسودة', 'Draft')}</span></Td><Td className="text-end whitespace-nowrap"><a href={`#/blog/${p.slug}`} target="_blank" rel="noreferrer" className="text-xs text-gold me-2">↗</a><Btn kind="ghost" onClick={() => setEdit(p)}>{t('تعديل', 'Edit')}</Btn> <Confirm onYes={async () => { await aapi('/posts/' + p.id, { method: 'DELETE' }); reload() }}><Btn kind="danger">✕</Btn></Confirm></Td></tr>)}</Table></Card>
     {edit && <PostForm item={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />}
   </>
@@ -86,18 +85,140 @@ function Admins() {
   </>
 }
 
-// ───────── Audit ─────────
-const ACT = { 'order.status': '🔄', 'product.price_change': '💲', 'giftbox.price_change': '💲', 'shipping.price_change': '💲', 'auth.login': '🔑', 'auth.login_failed': '⛔', 'orders.export': '⬇' }
-const short = (v) => { const j = JSON.stringify(v); return j && j.length > 140 ? j.slice(0, 140) + '…' : j }
-const diffView = (d) => d && Object.keys(d).length ? Object.entries(d).slice(0, 12).map(([k, { from, to }]) => <div key={k} className="font-mono text-[11px] break-all" dir="ltr"><b>{k}</b>: <span className="text-red-700">{short(from)}</span> → <span className="text-green-700">{short(to)}</span></div>) : null
+// ───────── Audit log ─────────
+// Written for shop owners, not developers: every entry reads as a plain sentence and technical
+// ids/IPs sit behind a "details" toggle.
+const AUDIT_LABEL = {
+  'order.status': ['تغيير حالة طلب', 'Order status changed', '🔄'],
+  'order.payment': ['تأكيد أو رفض دفع طلب', 'Order payment confirmed / rejected', '💳'],
+  'orders.export': ['تصدير الطلبات', 'Orders exported', '⬇️'],
+  'product.create': ['إضافة منتج', 'Product added', '➕'],
+  'product.update': ['تعديل منتج', 'Product edited', '✏️'],
+  'product.price_change': ['تغيير سعر منتج', 'Product price changed', '💲'],
+  'product.delete': ['حذف منتج', 'Product deleted', '🗑️'],
+  'offer.create': ['إضافة عرض', 'Offer added', '➕'],
+  'offer.update': ['تعديل عرض', 'Offer edited', '✏️'],
+  'offer.delete': ['حذف عرض', 'Offer deleted', '🗑️'],
+  'bundle.create': ['إضافة باقة', 'Bundle added', '➕'],
+  'bundle.update': ['تعديل باقة', 'Bundle edited', '✏️'],
+  'bundle.delete': ['حذف باقة', 'Bundle deleted', '🗑️'],
+  'coupons.create': ['إضافة كوبون', 'Coupon added', '🎟️'],
+  'coupons.update': ['تعديل كوبون', 'Coupon edited', '🎟️'],
+  'coupons.delete': ['حذف كوبون', 'Coupon deleted', '🎟️'],
+  'giftbox.price_change': ['تعديل أسعار علب الهدايا', 'Gift box pricing changed', '🎁'],
+  'shipping.price_change': ['تعديل رسوم الشحن', 'Shipping fees changed', '🚚'],
+  'site.update': ['تعديل بيانات المحل', 'Shop details updated', '⚙️'],
+  'admin.grant': ['إضافة مستخدم للوحة التحكم', 'Dashboard access granted', '👤'],
+  'admin.update': ['تعديل مستخدم', 'User edited', '👤'],
+  'admin.revoke': ['إلغاء صلاحية لوحة التحكم', 'Dashboard access removed', '🚫'],
+  'admin.bootstrap': ['إنشاء المدير الأول', 'First admin created', '👑'],
+  'upload': ['رفع صورة', 'Image uploaded', '🖼️'],
+  'auth.login': ['تسجيل دخول', 'Signed in', '🔑'],
+  'auth.login_failed': ['محاولة دخول فاشلة', 'Failed sign-in', '⛔'],
+}
+const AUDIT_VERB = { create: ['إضافة', 'Added'], update: ['تعديل', 'Edited'], delete: ['حذف', 'Deleted'], approve: ['موافقة على', 'Approved'] }
+const AUDIT_FIELD = {
+  price: ['السعر', 'Price'], old: ['السعر قبل الخصم', 'Was'], stock: ['المخزون', 'Stock'], status: ['الحالة', 'Status'],
+  name: ['الاسم', 'Name'], role: ['الصلاحية', 'Role'], email: ['البريد', 'Email'], phone: ['الموبايل', 'Mobile'],
+  visible: ['ظاهر في المتجر', 'Visible in shop'], featured: ['مميز في الرئيسية', 'Featured'],
+  flatFee: ['رسوم التوصيل', 'Delivery fee'], freeShip: ['توصيل مجاني فوق', 'Free delivery over'],
+  lowStock: ['تنبيه مخزون منخفض عند', 'Low-stock alert at'], iceNote: ['ملاحظة صندوق الثلج', 'Ice-box note'],
+  active: ['مفعّل', 'Active'], value: ['قيمة الخصم', 'Discount'], type: ['النوع', 'Type'],
+  code: ['الكود', 'Code'], title: ['العنوان', 'Title'], areas: ['مناطق التوصيل', 'Delivery areas'],
+  password: ['كلمة المرور', 'Password'], count: ['عدد الطلبات', 'Orders'], note: ['ملاحظة', 'Note'],
+}
+const AUDIT_SKIP = new Set(['img', 'images', 'desc', 'id', 'order', 'type', 'badge', 'pure', 'cat', 'createdAt',
+  'updatedAt', 'passwordHash', 'rating', 'reviews', 'slug', 'cover', 'excerpt', 'body', 'fillings', 'boxSizes', 'social'])
+const STATUS_AR = { new: 'جديد', confirmed: 'مؤكد', preparing: 'قيد التحضير', out_for_delivery: 'في الطريق', delivered: 'تم التوصيل', cancelled: 'ملغي', pending_payment: 'بانتظار الدفع' }
+const STATUS_EN = { new: 'New', confirmed: 'Confirmed', preparing: 'Preparing', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', pending_payment: 'Awaiting payment' }
+const ROLE_AR = { admin: 'مدير', staff: 'موظف (طلبات فقط)', customer: 'عميل' }
+const ROLE_EN = { admin: 'Admin', staff: 'Staff (orders only)', customer: 'Customer' }
+
+/** Turn a stored value into something a shop owner can read. */
+function auditValue(k, v, lang) {
+  if (v === null || v === undefined) return lang === 'ar' ? '—' : '—'
+  if (typeof v === 'boolean') return v ? (lang === 'ar' ? 'نعم' : 'Yes') : (lang === 'ar' ? 'لا' : 'No')
+  if (v && typeof v === 'object' && (v.ar !== undefined || v.en !== undefined)) return v[lang] || v.ar || v.en || '—'
+  if (k === 'status') return lang === 'ar' ? (STATUS_AR[v] || v) : (STATUS_EN[v] || v)
+  if (k === 'role') return lang === 'ar' ? (ROLE_AR[v] || v) : (ROLE_EN[v] || v)
+  if (k === 'price' || k === 'old' || k === 'flatFee' || k === 'freeShip' || k === 'value') return money(v, lang)
+  if (Array.isArray(v)) return `${v.length} ${lang === 'ar' ? 'عنصر' : 'items'}`
+  if (typeof v === 'object') return lang === 'ar' ? 'قائمة بيانات' : 'a set of values'
+  if (v === '') return '—'
+  const s = String(v); return s.length > 90 ? s.slice(0, 90) + '…' : s
+}
+/** Pick the product/offer name for the headline instead of showing a raw id. */
+const GENERIC_TARGET = new Set(['site', 'giftbox', 'shipping', 'settings', 'store'])
+function auditTarget(x, names, lang) {
+  const raw = x.target
+  if (!raw || GENERIC_TARGET.has(raw)) return null
+  if (names?.[raw]) return names[raw][lang] || names[raw].ar || names[raw].en
+  const nm = x.diff?.name
+  if (nm) { const v = nm.to ?? nm.from; if (v && typeof v === 'object') return v[lang] || v.ar || v.en }
+  return raw
+}
 function Audit() {
-  const { t, lang } = useStore(); const [a, setA] = useState(''); const { data } = useLoad('/audit?action=' + a); const [open, setOpen] = useState(null)
+  const { t, lang } = useStore()
+  const [a, setA] = useState(''); const { data } = useLoad('/audit?action=' + a); const [open, setOpen] = useState(null)
+  const { data: prod } = useLoad('/products')
+  const names = {}
+  ;(prod?.items || []).forEach((p) => { names[p.id] = p.name })
+  const FILTERS = [['', 'الكل', 'All'], ['order', 'الطلبات', 'Orders'], ['product', 'المنتجات', 'Products'],
+    ['giftbox', 'العلب', 'Gift box'], ['shipping', 'الشحن', 'Shipping'], ['coupons', 'الكوبونات', 'Coupons'],
+    ['admin', 'المستخدمون', 'Users'], ['site', 'الإعدادات', 'Settings'], ['auth', 'الدخول', 'Sign-ins']]
   return <>
-    <PageTitle title={t('سجل التدقيق', 'Audit log')} sub={t('كل التعديلات وتغييرات الحالة والأسعار وعمليات الدخول', 'Every edit, status change, price change and sign-in')} />
-    <div className="flex flex-wrap gap-2 mb-3">{[['', 'الكل', 'All'], ['order', 'الطلبات', 'Orders'], ['product', 'المنتجات', 'Products'], ['giftbox', 'العلب', 'Gift box'], ['shipping', 'الشحن', 'Shipping'], ['coupons', 'الكوبونات', 'Coupons'], ['admin', 'المستخدمون', 'Users'], ['site', 'الإعدادات', 'Settings'], ['auth', 'الدخول', 'Sign-ins']].map(([k, x, e]) => <button key={k} onClick={() => setA(k)} className={`px-3.5 py-1.5 rounded-full text-xs border ${a === k ? 'bg-choco text-cream border-choco' : 'bg-white border-choco/10'}`}>{t(x, e)}</button>)}</div>
-    <Card>{!data ? <Spinner /> : !data.items.length ? <Empty>—</Empty> : <ul className="divide-y divide-choco/5">{data.items.map((x) => <li key={x.id} className="p-4 text-sm"><button className="w-full text-start flex flex-wrap items-center gap-x-3 gap-y-1" onClick={() => setOpen(open === x.id ? null : x.id)}><span>{ACT[x.action] || '•'}</span><b className="font-mono text-xs text-choco">{x.action}</b>{x.target && <span className="font-mono text-xs text-ink/60" dir="ltr">{x.target}</span>}{x.diff?.status?.to && <Status s={x.diff.status.to} />}{x.diff?.price && <span className="text-xs">{x.diff.price.from} → <b>{x.diff.price.to}</b> EGP</span>}<span className="ms-auto text-[11px] text-ink/40">{x.email} · {dt(x.at, lang)} · {x.ip}</span></button>
-      {open === x.id && <div className="mt-2 bg-cream rounded-xl p-3 space-y-1">{diffView(x.diff) || <p className="text-xs text-ink/40">—</p>}</div>}</li>)}</ul>}</Card>
+    <PageTitle title={t('سجل التدقيق', 'Audit log')} sub={t('مين غيّر إيه وإمتى — كل تعديل وكل دخول للوحة التحكم', 'Who changed what and when — every edit and every sign-in')} />
+    <div className="flex flex-wrap gap-2 mb-3">{FILTERS.map(([k, x, e]) => <button key={k} onClick={() => setA(k)} className={`px-3.5 py-1.5 rounded-full text-xs border ${a === k ? 'bg-choco text-cream border-choco' : 'bg-white border-choco/10'}`}>{t(x, e)}</button>)}</div>
+    <Card>{!data ? <Spinner /> : !data.items.length ? <Empty>{t('لا يوجد أي سجل بعد', 'Nothing logged yet')}</Empty> : <ul className="divide-y divide-choco/5">{data.items.map((x) => {
+      const lab = AUDIT_LABEL[x.action] || (() => { const [g, verb] = String(x.action).split('.'); const v = AUDIT_VERB[verb]; return v ? [v[0] + ' ' + g, v[1] + ' ' + g, '•'] : [x.action, x.action, '•'] })()
+      const target = auditTarget(x, names, lang)
+      const who = x.email || (lang === 'ar' ? 'النظام' : 'System')
+      const open_ = open === x.id
+      const d = x.diff || {}
+      const changed = Object.keys(d).filter((k) => !AUDIT_SKIP.has(k) && k !== 'name')
+      const isDelete = String(x.action).endsWith('.delete')
+      const isCreate = String(x.action).endsWith('.create')
+      return <li key={x.id} className="p-4">
+        <button className="w-full text-start" onClick={() => setOpen(open_ ? null : x.id)} aria-expanded={open_}>
+          <div className="flex items-start gap-3">
+            <span className="text-lg leading-none mt-0.5">{lab[2]}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-choco">{lang === 'ar' ? lab[0] : lab[1]}{target && <> · <span className="text-gold">{target}</span></>}</p>
+              <p className="text-[11px] text-ink/45 mt-0.5">{who} · {dt(x.at, lang)}</p>
+            </div>
+            {x.action === 'order.status' && d.status && <Status s={d.status.to} />}
+            <span className="text-[11px] text-ink/30 mt-1">{open_ ? '▲' : '▼'}</span>
+          </div>
+        </button>
+        {open_ && <div className="mt-3 bg-cream rounded-xl p-3 space-y-1.5">
+          {isDelete && <p className="text-xs text-ink/60">{t('تم حذف هذا العنصر نهائياً.', 'This item was permanently deleted.')}</p>}
+          {isCreate && <p className="text-xs text-ink/60">{t('تم إنشاء هذا العنصر.', 'This item was created.')}</p>}
+          {!isDelete && !isCreate && changed.length === 0 && <p className="text-xs text-ink/40">{t('لا توجد تفاصيل إضافية', 'No further details')}</p>}
+          {!isDelete && changed.slice(0, 10).map((k) => {
+            const f = AUDIT_FIELD[k] || [k, k]; const from = d[k].from; const to = d[k].to
+            const isNew = from === null || from === undefined
+            return <div key={k} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+              <span className="text-ink/50">{lang === 'ar' ? f[0] : f[1]}:</span>
+              {isNew
+                ? <span className="text-green-700 font-medium">{auditValue(k, to, lang)}</span>
+                : to === null || to === undefined
+                  ? <span className="text-red-700 line-through">{auditValue(k, from, lang)}</span>
+                  : <><span className="text-red-700 line-through">{auditValue(k, from, lang)}</span><span className="text-ink/30">→</span><span className="text-green-700 font-medium">{auditValue(k, to, lang)}</span></>}
+            </div>
+          })}
+          {!isDelete && changed.length > 10 && <p className="text-[11px] text-ink/40">+{changed.length - 10} {t('تغيير آخر', 'more changes')}</p>}
+          <details className="pt-2 border-t border-choco/10">
+            <summary className="text-[11px] text-ink/40 cursor-pointer select-none">{t('تفاصيل تقنية', 'Technical details')}</summary>
+            <div className="mt-1.5 space-y-0.5 font-mono text-[10px] text-ink/45" dir="ltr">
+              <div>action: {x.action}</div>
+              {x.target && <div>id: {x.target}</div>}
+              {x.role && <div>role: {x.role}</div>}
+              {x.ip && <div>ip: {x.ip}</div>}
+            </div>
+          </details>
+        </div>}
+      </li>
+    })}</ul>}</Card>
   </>
 }
-
 export default function People({ tab }) { return { reviews: <Reviews />, customers: <Customers />, blog: <Blog />, admins: <Admins />, audit: <Audit /> }[tab] }

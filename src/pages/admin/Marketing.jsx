@@ -118,7 +118,7 @@ function Offers() {
   const live = (x) => (x.discountType ? x.active === true : x.active !== false) && (!x.startsAt || new Date(x.startsAt) <= new Date()) && (!x.endsAt || new Date(x.endsAt) > new Date())
   const Live = ({ x }) => <span className={`text-[11px] px-2 py-0.5 rounded-full ${live(x) ? 'bg-green-50 text-green-800' : 'bg-ink/5 text-ink/50'}`}>{live(x) ? t('معروض', 'Live') : t('غير معروض', 'Not live')}</span>
   return <>
-    <PageTitle title={t('العروض والباقات', 'Offers & bundles')} sub={meta?.sanity ? t('⚠️ Sanity مفعل — المتجر يقرأ العروض من Sanity Studio', '⚠️ Sanity is configured — the storefront reads offers from Sanity Studio') : t('تظهر في صفحة العروض', 'Shown on the Offers page')} />
+    <PageTitle title={t('العروض والباقات', 'Offers & bundles')} sub={t('تظهر في صفحة العروض', 'Shown on the Offers page')} />
     <div className="flex justify-between items-center mb-3"><h2 className="font-serif text-lg text-choco">{t('العروض', 'Offers')}</h2><Btn onClick={() => setEo('new')}>＋ {t('عرض', 'Offer')}</Btn></div>
     {!offers.data.items.length ? <Card className="mb-8"><Empty>{t('لا توجد عروض بعد — أنشئ أول عرض.', 'No offers yet — create your first one.')}</Empty></Card> :
     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">{offers.data.items.map((o) => <Card key={o.id} className="overflow-hidden flex flex-col">{o.image && <img src={o.image} alt="" className="h-28 w-full object-cover" />}<div className="p-4 flex-1 flex flex-col"><div className="flex justify-between gap-2 items-center"><span className="text-xs font-bold bg-gold text-choco rounded-full px-2 py-0.5">{o.discountType ? offerLabel(o, t, lang) : '—'}</span><Live x={o} /></div><p className="font-serif text-choco mt-2">{t(o.title)}</p>

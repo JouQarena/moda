@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Moda Sweets — pre-release browser test. Screenshots land in tests/shots/."""
-import os, sys, re, random
+import os, sys, re, random, json, urllib.request, zlib, struct, http.cookiejar
 from playwright.sync_api import sync_playwright
 
 BASE = 'http://localhost:5173'
@@ -20,12 +20,16 @@ def warn(n, d=''):
     print(f'  ⚠️  {n} · {d}')
 
 
-def go(page, path, wait=1500):
-    """HashRouter-safe: navigate, then reload so the hash route is applied."""
+def go(page, path, wait=1500, reload=True):
+    """HashRouter-safe: navigate, then reload so the hash route is applied.
+
+    reload=False for /login: it is no longer a page but a redirect that opens the sign-in dialog
+    over the shop, so reloading would close the dialog again.
+    """
     try:
         page.goto(BASE + '/#' + path, wait_until='domcontentloaded', timeout=30000)
         page.wait_for_timeout(350)
-        page.reload(wait_until='domcontentloaded')
+        if reload: page.reload(wait_until='domcontentloaded')
     except Exception:
         pass
     page.wait_for_timeout(wait)
@@ -66,8 +70,7 @@ PAGES = [
     ('contact', '/contact', []),
     ('wishlist', '/wishlist', []),
     ('track', '/track', []),
-    ('login', '/login', []),
-    ('forgot', '/forgot', []),
+    ('forgot', '/forgot', []),      # /login is not a page any more: it opens the sign-in dialog over the shop
     ('returns', '/policy/returns', []),
     ('terms', '/policy/terms', []),
     ('privacy', '/policy/privacy', []),
@@ -190,7 +193,9 @@ with sync_playwright() as pw:
             click_any(pg, ['button:has-text("تطبيق")', 'button:has-text("Apply")'])
             pg.wait_for_timeout(1800)
             ok('valid coupon MODA10 applies a discount', 'MODA10' in pg.inner_text('body') and ('خصم' in pg.inner_text('body') or 'discount' in pg.inner_text('body').lower()), pg.inner_text('body')[:300])
-            click_any(pg, ['button:has-text("إزالة")', 'button:has-text("Remove")'])   # clear the applied coupon first
+            # clear the applied coupon: the LAST "إزالة" on the page is the coupon chip inside the order-summary
+            # card (the item-removal buttons come first in the DOM) — clicking the first one would empty the cart.
+            pg.locator('button:has-text("إزالة"), button:has-text("Remove")').last.click()
             pg.wait_for_timeout(1200)
             ci.first.fill('BADCODE')
             click_any(pg, ['button:has-text("تطبيق")', 'button:has-text("Apply")'])
@@ -200,11 +205,38 @@ with sync_playwright() as pw:
         warn('coupon apply', str(e)[:120])
 
     print('\n══ H. Checkout ══')
+    # Publish an InstaPay address first (until the shop does, the transfer option stays hidden by design).
+    # Done through the admin API with a normal admin sign-in — no test back doors.
+    instapay_ready = False
+    try:
+        jar = http.cookiejar.CookieJar()
+        op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        def api_call(method, path, body=None, csrf=None):
+            req = urllib.request.Request('http://localhost:8787' + path, method=method)
+            data = json.dumps(body).encode() if body is not None else None
+            if data is not None: req.add_header('Content-Type', 'application/json')
+            if csrf: req.add_header('x-csrf-token', csrf)
+            with op.open(req, data, timeout=20) as r: return json.loads(r.read().decode('utf-8', 'replace') or '{}')
+        api_call('POST', '/api/auth/signin/credentials', {'login': 'admin@modasweets.com', 'password': 'ModaAdmin#2026'})
+        sess = api_call('GET', '/api/admin/auth/session')
+        cur = api_call('GET', '/api/admin/site').get('site') or {}
+        api_call('PUT', '/api/admin/site', {**cur, 'instapay': 'modasweets@instapay'}, sess.get('csrf'))
+        cat = api_call('GET', '/api/catalog')
+        instapay_ready = bool(cat.get('site', {}).get('instapay'))
+    except Exception as e:
+        warn('publish instapay for the checkout test', str(e)[:120])
     go(pg, '/checkout', 1800)
     cot = pg.inner_text('body')
     ok('checkout: cash on delivery offered', 'دفع عند' in cot or 'الدفع عند' in cot or 'COD' in cot or 'cash' in cot.lower(), cot[:400])
-    ok('checkout: card option offered', 'بطاقة' in cot or 'فيزا' in cot or 'Visa' in cot or 'card' in cot.lower(), cot[:400])
-    ok('checkout: e-wallet option offered', 'محفظة' in cot or 'فودافون' in cot or 'wallet' in cot.lower() or 'InstaPay' in cot, cot[:400])
+    # Card / mobile-wallet run through Paymob, so they are only offered once real keys are configured
+    # (see /api/catalog → payments.card). Without keys the shop takes COD + InstaPay transfers.
+    card_live = False
+    try: card_live = json.load(urllib.request.urlopen('http://localhost:8787/api/catalog', timeout=10)).get('payments', {}).get('card', False)
+    except Exception: pass
+    # the footer shows card badges, so look at the actual payment radios, not the page text
+    has_card = pg.locator('input[name="pay"][value="card"]').count() > 0
+    ok('checkout: card option shown only when Paymob is configured', has_card == card_live, f"card shown: {has_card}, paymob configured: {card_live}")
+    ok('checkout: InstaPay transfer offered', 'إنستاباي' in cot or 'InstaPay' in cot, cot[:400])
     ok('checkout: guest checkout allowed (no forced login)', pg.locator('input').count() > 3 and 'login' not in pg.url, pg.url)
     ok('checkout: NO SMS consent checkbox remains', 'SMS' not in cot and 'رسالة قصيرة' not in cot, 'SMS wording still on the page')
     ok('checkout: email is optional', 'اختياري' in cot or 'optional' in cot.lower() or pg.locator('input[type="email"]').count() == 0, cot[:300])
@@ -245,33 +277,78 @@ with sync_playwright() as pw:
     except Exception as e:
         warn('checkout end-to-end', str(e)[:160])
 
+    print('\n══ I2. InstaPay transfer: upload a receipt, order waits for confirmation ══')
+    try:
+        # a throwaway "photo of the receipt" so the upload can be exercised end-to-end
+        rec = os.path.join(SHOTS, '_receipt.png')
+        if not os.path.exists(rec):
+            def chunk(tag, data):
+                return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xFFFFFFFF)
+            raw = b''.join(b'\x00' + bytes([(x * 7 + y * 3) % 256 for x in range(0, 240, 3)]) for y in range(160))
+            open(rec, 'wb').write(b'\x89PNG\r\n\x1a\n'
+                                  + chunk(b'IHDR', struct.pack('>IIBBBBB', 80, 160, 8, 2, 0, 0, 0))
+                                  + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+        go(pg, '/product/signature-truffle', 1600)
+        click_any(pg, ['button:has-text("أضف إلى السلة")', 'button:has-text("Add to cart")'])
+        pg.wait_for_timeout(1200)
+        go(pg, '/checkout', 1800)
+        ok('checkout: InstaPay option is selectable', pg.locator('input[name="pay"][value="instapay"]').count() > 0, 'no instapay radio')
+        if pg.locator('input[name="pay"][value="instapay"]').count():
+            pg.locator('input[name="pay"][value="instapay"]').check()
+            pg.wait_for_timeout(900)
+            body = pg.inner_text('body')
+            ok('instaPay: transfer address is shown', '@instapay' in body or re.search(r'01\d{9}', body) is not None, body[:300])
+            ok('instaPay: amount to transfer is shown', 'ج.م' in body or 'EGP' in body, body[:300])
+            ok('instaPay: receipt upload is offered', pg.locator('input[type="file"]').count() > 0, 'no file input')
+            pg.fill('input[name="name"]', 'عميل إنستاباي')
+            pg.fill('input[name="phone"]', '01098765432')
+            pg.fill('input[name="street"]', '١٢ شارع الاختبار، مدينة نصر')
+            if pg.locator('select').count():
+                try: pg.locator('select').first.select_option(index=1)
+                except Exception: pass
+            pg.set_input_files('input[type="file"]', rec)
+            pg.wait_for_timeout(1500)
+            ok('instaPay: receipt preview appears after upload', 'KB' in pg.inner_text('body') or pg.locator('img[src^="data:image"]').count() > 0, pg.inner_text('body')[:200])
+            pg.screenshot(path=f'{SHOTS}/ar-checkout-instapay.png')
+            hit = click_any(pg, ['button:has-text("إرسال الطلب")', 'button:has-text("Send order")'], 8000)
+            pg.wait_for_timeout(3500)
+            ok('instaPay: order submitted with the receipt', bool(hit) and '/order/' in pg.url, pg.url)
+            ot = pg.inner_text('body')
+            ok('instaPay: customer is told the transfer is being checked', 'إيصال' in ot or 'التحويل' in ot or 'transfer' in ot.lower(), ot[:300])
+            pg.screenshot(path=f'{SHOTS}/ar-order-instapay.png')
+    except Exception as e:
+        warn('instapay checkout', str(e)[:160])
+
     print('\n══ J. Signup with mobile only (no email, no confirmation) ══')
     ph = '010' + str(random.randint(10000000, 99999999))
-    go(pg, '/login', 1400)
-    lt = pg.inner_text('body')
-    phs = placeholders(pg)
+    go(pg, '/login', 1800, reload=False)
+    ok('login: the shop stays on screen behind the sign-in dialog',
+       pg.locator('[role="dialog"]').count() == 1 and 'شوكولاتة' in pg.inner_text('body'), pg.url)
+    dlg = pg.locator('[role="dialog"]')
+    lt = dlg.inner_text()
+    phs = ' '.join(dlg.locator('input').evaluate_all('els => els.map(e => e.placeholder)'))
     ok('login: single "mobile number or email" field', 'موبايل' in phs or 'Mobile' in phs, phs[:250])
-    ok('login: password field present', pg.locator('input[type="password"]').count() == 1, pg.locator('input[type="password"]').count())
+    ok('login: password field present', dlg.locator('input[type="password"]').count() == 1, dlg.locator('input[type="password"]').count())
     ok('login: no email-verification wording', 'تأكيد البريد' not in lt and ('verify' not in lt.lower()), lt[:300])
     ok('login: no SMS / OTP step', 'OTP' not in lt.upper() and 'رمز التحقق' not in lt, lt[:300])
-    ok('login: forgot-password link present', pg.locator('a[href*="forgot"]').count() > 0)
+    ok('login: forgot-password link present', dlg.locator('a[href*="forgot"]').count() > 0)
     pg.screenshot(path=f'{SHOTS}/ar-login.png')
-    click_any(pg, ['button:has-text("ليس لديك حساب")', 'a:has-text("حساب")', 'button:has-text("Create one")'])
+    click_any(dlg, ['button:has-text("ليس لديك حساب")', 'a:has-text("حساب")', 'button:has-text("Create one")'])
     pg.wait_for_timeout(1000)
-    rt = pg.inner_text('body')
-    phs2 = placeholders(pg)
+    rt = dlg.inner_text()
+    phs2 = ' '.join(dlg.locator('input').evaluate_all('els => els.map(e => e.placeholder)'))
     ok('signup asks for a mobile number', 'موبايل' in phs2 or 'Mobile' in phs2, phs2[:250])
     ok('signup asks for a password', 'كلمة المرور' in phs2 or 'Password' in phs2, phs2[:250])
     ok('email field is marked optional', 'اختياري' in phs2 or 'optional' in phs2.lower(), phs2[:250])
-    ok('only 3 text fields + password (no extra steps)', pg.locator('form input').count() <= 5, pg.locator('form input').count())
+    ok('only 3 text fields + password (no extra steps)', dlg.locator('input').count() <= 4, dlg.locator('input').count())
     ok('signup does NOT mention email confirmation', 'تأكيد' not in rt and 'confirm' not in rt.lower(), rt[:350])
     try:
-        txt_inputs = pg.locator('form input:not([type="password"]):not([type="checkbox"])')
+        txt_inputs = dlg.locator('input:not([type="password"]):not([type="checkbox"])')
         if txt_inputs.count() >= 2:
             txt_inputs.nth(0).fill('عميل تجربة')
             txt_inputs.nth(1).fill(ph)
-        pg.locator('input[type="password"]').first.fill('Testpass#2026')
-        click_any(pg, ['button:has-text("إنشاء الحساب")', 'button:has-text("Create account")', 'button:has-text("إنشاء")'], 8000)
+        dlg.locator('input[type="password"]').first.fill('Testpass#2026')
+        click_any(dlg, ['button:has-text("إنشاء الحساب")', 'button:has-text("Create account")', 'button:has-text("إنشاء")'], 8000)
         pg.wait_for_timeout(3000)
     except Exception as e:
         warn('signup form', str(e)[:140])
@@ -291,10 +368,10 @@ with sync_playwright() as pw:
     pg = ctxA.new_page()
     pg.on('console', lambda m: js_errors.append(f'{m.type}: {m.text}') if m.type == 'error' else None)
     pg.on('pageerror', lambda e: js_errors.append(f'pageerror: {e}'))
-    go(pg, '/login', 1700)
+    go(pg, '/login', 1900, reload=False)
     ok('login form is shown to a signed-out visitor', pg.locator('input[type="password"]').count() == 1, pg.locator('input[type="password"]').count())
     try:
-        fld = pg.locator('form input:not([type="password"]):not([type="checkbox"])').first
+        fld = pg.locator('[role="dialog"] input:not([type="password"]):not([type="checkbox"])').first
         fld.fill('admin@modasweets.com')
         pg.locator('input[type="password"]').first.fill('ModaAdmin#2026')
         click_any(pg, ['button:has-text("دخول")', 'button:has-text("Sign in")'], 8000)
@@ -337,7 +414,7 @@ with sync_playwright() as pw:
     pg3 = ctx3.new_page()
     for name, path in [('home', '/'), ('shop', '/shop'), ('product', '/product/signature-truffle'), ('gift', '/gift-builder'),
                        ('cart', '/cart'), ('checkout', '/checkout'), ('contact', '/contact'), ('about', '/about'),
-                       ('login', '/login'), ('admin', '/admin')]:
+                       ('admin', '/admin')]:
         go(pg3, path, 1400)
         ow = pg3.evaluate("document.documentElement.scrollWidth")
         ok(f'mobile /{name}: no horizontal overflow', ow <= 402, f'scrollWidth {ow}px')

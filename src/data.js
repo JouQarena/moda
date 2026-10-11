@@ -1,4 +1,4 @@
-// Content layer — mirrors Sanity schemas in /cms/schemas. Swap with GROQ fetches when CMS is live.
+// Catalogue & content defaults. Seeded into the database once, then edited from /admin.
 const U = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`
 export const IMG = {
   hero: U('photo-1481391319762-47dff72954d9'),

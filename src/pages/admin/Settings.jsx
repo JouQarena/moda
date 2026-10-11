@@ -24,6 +24,7 @@ export default function Settings() {
         <Field label={t('رقم واتساب (دولي بدون +)', 'WhatsApp number (international, no +)')} error={e('whatsapp')} hint="2010XXXXXXXX"><Input dir="ltr" inputMode="numeric" value={s.whatsapp || ''} onChange={(x) => set('whatsapp', x.target.value.replace(/\D/g, ''))} /></Field>
         <Field label={t('البريد الإلكتروني', 'Email')} error={e('email')}><Input dir="ltr" type="email" value={s.email || ''} onChange={(x) => set('email', x.target.value)} /></Field>
         <Loc label={t('مواعيد العمل', 'Working hours')} value={s.hours} onChange={(v) => set('hours', v)} error={e('hours')} max={120} />
+        <Field label={t('عنوان إنستاباي (للتحويل البنكي)', 'InstaPay address (bank transfer)')} error={e('instapay')} hint={t('مثال: yourname@instapay أو رقم الموبايل المرتبط بإنستاباي. اتركه فارغاً لإخفاء خيار التحويل من صفحة الدفع.', 'e.g. yourname@instapay or the mobile number linked to InstaPay. Leave empty to hide the transfer option at checkout.')}><Input dir="ltr" value={s.instapay || ''} onChange={(x) => set('instapay', x.target.value)} /></Field>
       </Card>
       <Card className="p-5 space-y-4 lg:col-span-2"><h2 className="font-serif text-lg text-choco">🔗 {t('روابط التواصل الاجتماعي', 'Social links')}</h2>
         {errors.social && <p className="text-xs text-red-700">{t('روابط يجب أن تبدأ بـ https://', 'Links must start with https://')}</p>}

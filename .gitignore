@@ -6,3 +6,7 @@ dist/
 server/db/
 server/uploads/
 vercel.env
+
+# screenshots produced by the test runs
+tests/shots/
+tests/shots-live/

@@ -71,8 +71,15 @@ const routes = {
     if (c.email && !/^\S+@\S+\.\S+$/.test(c.email)) errors.email = 'invalid'
     if (!areaById(a.areaId)) errors.areaId = 'cairo_only'
     if (!a.street || a.street.trim().length < 5) errors.street = 'required'
-    if (!['cod', 'card', 'wallet'].includes(b.paymentMethod)) errors.paymentMethod = 'invalid'
+    if (!['cod', 'card', 'wallet', 'instapay'].includes(b.paymentMethod)) errors.paymentMethod = 'invalid'
     if (b.paymentMethod === 'wallet' && c.walletPhone && !PHONE.test(c.walletPhone)) errors.walletPhone = 'invalid'
+    // InstaPay: a manual bank transfer — the customer uploads the receipt so the shop can verify it.
+    const proof = typeof b.paymentProof === 'string' ? b.paymentProof.trim() : ''
+    const ref = typeof b.paymentRef === 'string' ? b.paymentRef.trim().slice(0, 60) : ''
+    if (b.paymentMethod === 'instapay') {
+      if (!proof) errors.paymentProof = 'required'
+      else if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof) || proof.length > 900000) errors.paymentProof = 'invalid'
+    }
     if (Object.keys(errors).length) return [422, { error: 'validation', fields: errors }]
 
     b.items = (b.items || []).map((i) => i.id === 'custom-box' ? { ...i, custom: validateGiftBox(i.custom).box || i.custom } : i)
@@ -87,16 +94,20 @@ const routes = {
       id: 'MS-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 90 + 10),
       createdAt: now, status: b.paymentMethod === 'cod' ? 'new' : 'pending_payment',
       timeline: [{ status: b.paymentMethod === 'cod' ? 'new' : 'pending_payment', at: now }],
-      customer: { name: c.name.trim(), phone: c.phone, email: c.email || '', walletPhone: c.walletPhone || '', notifySms: c.notifySms !== false },
+      customer: { name: c.name.trim(), phone: c.phone, email: c.email || '', walletPhone: c.walletPhone || '', notifyEmail: c.notifyEmail !== false },
       userId: su?.id || null, guest: !su, accessKey: crypto.randomBytes(12).toString('base64url'),
       address: { city: 'Cairo', areaId: a.areaId, areaName: areaById(a.areaId).en, street: a.street.trim(), landmark: a.landmark || '', notes: a.notes || '' },
       deliveryDate: b.deliveryDate || null, giftNote: b.giftNote || '',
       items: b.items, totals, couponIgnored: !!b.coupon && !totals.coupon,
-      payment: { method: b.paymentMethod, status: b.paymentMethod === 'cod' ? 'cod_due' : 'pending', provider: b.paymentMethod === 'cod' ? null : 'paymob', mode: PAYMOB_MODE },
+      payment: b.paymentMethod === 'instapay'
+        ? { method: 'instapay', status: 'pending', provider: 'manual', mode: 'manual', proof, ref: ref || null }
+        : { method: b.paymentMethod, status: b.paymentMethod === 'cod' ? 'cod_due' : 'pending', provider: b.paymentMethod === 'cod' ? null : 'paymob', mode: PAYMOB_MODE },
     }
     save(order); adjustStock(totals.lines, -1)
     if (totals.coupon) { const c = db.find('coupons', (x) => x.code === totals.coupon); if (c) { db.upsert('coupons', { ...c, used: (c.used || 0) + 1 }); hydrate() } }
     if (order.payment.method === 'cod') { notify('order_confirmed', order); return [201, { order: publicOrder(order), key: order.accessKey, next: `/order/${order.id}?key=${order.accessKey}` }] }
+    // InstaPay: no gateway. The order waits in pending_payment until the shop verifies the receipt in /admin → Orders.
+    if (order.payment.method === 'instapay') { notify('order_confirmed', order); return [201, { order: publicOrder(order), key: order.accessKey, next: `/order/${order.id}?key=${order.accessKey}` }] }
     try {
       const p = await createPayment(order, order.payment.method)
       order.payment.paymobOrderId = p.paymobOrderId; save(order)

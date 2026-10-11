@@ -234,7 +234,8 @@ ok('wrong password rejected', s in (401, 422), (s, li2))
 s, li3, _ = C().post('/api/auth/signin/credentials', {'login': 'ghost@nowhere.com', 'password': 'wrongpass'})
 ok('unknown account → identical generic error (no enumeration)', s == li2[0] if False else (s in (401, 422) and json.dumps(li3) == json.dumps(li2)), (li3, li2))
 s, prov, _ = C().get('/api/auth/providers')
-ok('no SMS/OTP provider advertised', 'otp' not in json.dumps(prov).lower() and 'sms' not in json.dumps(prov).lower(), json.dumps(prov)[:200])
+ok('only the credentials provider is advertised (no Google, no SMS/OTP)',
+   list(prov.keys()) == ['credentials'] and 'sms' not in json.dumps(prov).lower(), json.dumps(prov)[:200])
 
 print('\n══ 7. Password reset (the ONLY email use) ══')
 E = f'resetuser{RUN}@example.com'
@@ -377,6 +378,37 @@ if oid:
     ok('order detail includes a status timeline', s == 200 and 'timeline' in json.dumps(det).lower(), (s, 'no timeline'))
     s, aud, _ = adm.get('/api/admin/audit')
     ok('status change recorded in the audit log', 'status' in json.dumps(aud).lower(), (s, 'no audit entry'))
+
+print('\n══ 10b. InstaPay transfer (manual payment + receipt) ══')
+PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+ip_order = lambda **kw: {'items': [{'id': P['id'], 'qty': 1}], 'paymentMethod': 'instapay',
+                         'customer': {'name': 'عميل إنستاباي', 'phone': PHONE(), 'email': ''},
+                         'address': {'areaId': A1, 'street': '١٢ شارع الاختبار، مدينة نصر', 'landmark': '', 'notes': ''}, **kw}
+s, r, _ = an.post('/api/orders', ip_order())
+ok('instaPay order without a receipt is refused', s == 422 and (r.get('fields') or {}).get('paymentProof') == 'required', (s, r))
+s, r, _ = an.post('/api/orders', ip_order(paymentProof='javascript:alert(1)'))
+ok('instaPay refuses a receipt that is not an image', s == 422 and 'paymentProof' in (r.get('fields') or {}), (s, r))
+s, r, _ = an.post('/api/orders', ip_order(paymentProof=PNG, paymentRef='TRX-' + RUN[:6]))
+ip = (r or {}).get('order') or {}
+ok('instaPay order is created', s == 201 and ip.get('status') == 'pending_payment', (s, r))
+ok('instaPay waits for the shop to verify it', (ip.get('payment') or {}).get('status') == 'pending' and (ip.get('payment') or {}).get('provider') == 'manual', ip.get('payment'))
+ok('the receipt travels with the order', str((ip.get('payment') or {}).get('proof')).startswith('data:image/'), str((ip.get('payment') or {}).get('proof'))[:40])
+if ip.get('id'):
+    s, r = adm.raw('POST', f"/api/admin/orders/{ip['id']}/payment", {'status': 'paid', 'ref': 'TRX-' + RUN[:6]}, csrf=CS)
+    o2 = (r or {}).get('order') or {}
+    ok('admin confirms the transfer', s == 200 and o2.get('payment', {}).get('status') == 'paid' and o2.get('status') == 'new', (s, r))
+    s, r = adm.raw('POST', f"/api/admin/orders/{ip['id']}/payment", {'status': 'paid'}, csrf=CS)
+    ok('confirming the same transfer twice is refused', s == 409, (s, r))
+    s, r, _ = an.post('/api/orders', ip_order(paymentProof=PNG))
+    ip2 = (r or {}).get('order') or {}
+    if ip2.get('id'):
+        s, r = adm.raw('POST', f"/api/admin/orders/{ip2['id']}/payment", {'status': 'failed', 'note': 'المبلغ غير مطابق'}, csrf=CS)
+        o3 = (r or {}).get('order') or {}
+        ok('admin rejects a transfer', s == 200 and o3.get('payment', {}).get('status') == 'failed' and o3.get('status') == 'pending_payment', (s, r))
+        ok('the rejection reason is kept as an internal note', 'المبلغ' in json.dumps(o3.get('staffNotes') or [], ensure_ascii=False), json.dumps(o3.get('staffNotes'))[:120])
+if oid:
+    s, r = adm.raw('POST', f'/api/admin/orders/{oid}/payment', {'status': 'paid'}, csrf=CS)
+    ok('a cash-on-delivery order cannot be marked as a transfer', s == 409, (s, r))
 
 print('\n══ 11. Admin: site settings + offers ══')
 s, site, _ = adm.get('/api/admin/site')

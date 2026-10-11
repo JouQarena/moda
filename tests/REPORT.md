@@ -1,5 +1,88 @@
 # Moda Sweets — test report
 
+## Latest run — 2026-10-11 · local (API 127 + browser 144, 0 failures)
+
+Re-run after the **Admin → Audit log** rewrite and after cleaning the throwaway test data out of
+the local database. Both suites were run against a freshly restarted dev server (the login rate
+limiter is in-memory, so back-to-back runs can trip it):
+
+| Suite | Passed | Failed | Warnings |
+|---|---|---|---|
+| `tests/api.py` | **137** | 0 | 1 (known, see below) |
+| `tests/browser.py` | **150** | 0 | 0 |
+
+Two fixes came out of this run:
+
+1. **`browser.py` coupon step emptied the cart** — after applying `MODA10` the test clicked the
+   first `إزالة` / *Remove* button on the page to clear the coupon, but the first one in the DOM is
+   the **cart item's** remove button, so the cart went empty and the checkout checks that followed
+   failed as a knock-on. The test now clicks the last one (the coupon chip in the order summary).
+   App behaviour was always correct. (`tests/browser.py`)
+2. **Guest "email me order updates" checkbox did nothing** — the opt-in was sent to the server as
+   `customer.notifySms` (a leftover from when SMS existed), but the notifier only read it when the
+   customer had an account, so a guest was always emailed regardless of the box. The field is now
+   `customer.notifyEmail` and the preference falls back to the box the guest ticked at checkout.
+   (`server/notify/index.js`)
+
+Also cleaned out of the local database before the run: the two `test-…` products, the throwaway
+order `MS-03288644`, the generated sessions/notifications/outbox, and the trial price change
+(`signature-truffle` is back to 45 EGP).
+
+## The shop is always the first screen (2026-10-11)
+
+`/login` is no longer a page. Sign-in is a dialog that opens over the shop, so the store is the
+first thing anyone sees:
+
+- the account icon and the mobile *دخول / إنشاء حساب* entry open the dialog (the URL does not change);
+- a bookmarked `/#/login`, or `/#/admin` while signed out, lands on the shop with the dialog open
+  (and a note when the destination was the dashboard);
+- `?next=/checkout` opens the dialog on the checkout page, so a signed-out shopper keeps their cart;
+- Escape, the backdrop or *متابعة التسوق* closes it and leaves the visitor where they were.
+
+`tests/browser.py` covers it: the dialog opens, the shop is still rendered behind it, and the admin
+signs in through the same dialog.
+
+## Dead code removed (2026-10-11)
+
+Everything the shop decided not to use is gone from the code, not just switched off:
+
+- **Google sign-in** — the two OAuth routes, the dev mock account, the button, the icon and the
+  error strings. `/api/auth/providers` now returns `credentials` only.
+- **SMS** — the Twilio/webhook provider, the SMS channel in the notifier, every `sms:` template, the
+  OTP-by-SMS path, the `sms` preference and the "we will SMS you" wording in the admin and the
+  privacy policy. Nothing in the shop sends or stores an SMS any more.
+- **Resend** — dropped as an email provider; Brevo is the one that works without a domain.
+- **Sanity CMS** — the `cms/` studio, `src/lib/sanity.js`, the GROQ queries and the "Sanity is
+  configured" warnings. Content is seeded once from `src/content/seed.js` and then edited in `/admin`.
+- **Junk** — the build output, the auto-generated screenshots, the leftover files in the workspace
+  root, and every test order/user/message created while building the site.
+
+Both suites re-run after the deletion: **137 API + 150 browser, 0 failures.**
+
+## Payments: cash on delivery + InstaPay transfer (added 2026-10-11)
+
+The shop takes money the same way a handmade-goods store in Egypt actually does — no card gateway,
+no monthly fees:
+
+1. **Cash on delivery** — order goes straight to `new`.
+2. **InstaPay transfer** — the checkout shows the address from **Admin → Settings**, the customer
+   transfers the total and uploads a photo of the receipt. The order is created as
+   `pending_payment` / `payment.status: pending`, and the receipt is stored on the order.
+   In **Admin → Orders → the order**, the shop sees the receipt and presses *تأكيد استلام التحويل*
+   (→ `paid`, order moves to `new`, confirmation email) or *رفض* (→ `failed`, order stays
+   `pending_payment`, the reason is kept as an internal note).
+3. **Card / wallet (Paymob)** — automatically hidden until `PAYMOB_API_KEY` is really set, so no
+   customer is ever sent to a sandbox gateway.
+
+Receipt images are compressed in the browser (max 1400 px, JPEG ~0.72) and kept **inside the order
+record**, so no object-storage bucket is needed. Server-side: only `data:image/(png|jpeg|webp)`
+under 900 000 characters is accepted; an order without a receipt is refused with
+`422 { paymentProof: 'required' }`.
+
+Verified end-to-end twice — through the API (10 checks) and in a real browser (7 checks: the
+option appears, upload shows a preview, the order lands on the "we are checking your transfer"
+page) plus the admin confirmation in both Arabic and English.
+
 ## Live site run — 2026-10-11 · https://moda-sweets.vercel.app
 
 Result: **76 checks passed, 0 failed** (`python3 tests/live.py`).
@@ -31,8 +114,8 @@ Date of run: 2026-10-10 · branch state: ready for release
 ```bash
 npm i
 npm run dev                 # API on :8787, site on :5173
-python3 tests/api.py        # 127 API checks
-python3 tests/browser.py    # 143 browser checks (needs: pip install playwright && python3 -m playwright install chromium)
+python3 tests/api.py        # 137 API checks
+python3 tests/browser.py    # 150 browser checks (needs: pip install playwright && python3 -m playwright install chromium)
 ```
 
 Both suites exit non-zero if anything fails. Screenshots land in `tests/shots/`.
@@ -42,11 +125,11 @@ Restart the dev server before each run — rate limiting is in-memory and a prev
 
 | Suite | Passed | Failed | Warnings |
 |---|---|---|---|
-| `tests/api.py` | **127** | 0 | 1 |
-| `tests/browser.py` | **143** | 0 | 1 |
+| `tests/api.py` | **137** | 0 | 1 |
+| `tests/browser.py` | **150** | 0 | 0 |
 | Production build smoke test | **15 pages + admin login** | 0 | 0 |
 
-Total: **270 automated checks, 0 failures.**
+Total: **287 automated checks, 0 failures** (latest local run).
 
 ## What was verified
 
@@ -114,7 +197,8 @@ title/description and `Organization` / `Product` schema.
 2. **Unknown URLs fall back to the homepage** — there is no 404 page. Deliberate: the shop is
    small and a wrong link shouldn't show a dead end.
 3. **Test-only warning in `browser.py`** — after a coupon is applied, the input is replaced by
-   the applied-coupon row, so the "invalid coupon" step has to remove it first. Not an app issue.
+   the applied-coupon row, so the "invalid coupon" step has to remove it first (last `إزالة` on the
+   page, not the first). Not an app issue.
 4. **The dev default admin password** (`ModaAdmin#2026`) applies only when `ADMIN_PASSWORD`
    is unset and the app is not in production mode. On Vercel you set it yourself.
 

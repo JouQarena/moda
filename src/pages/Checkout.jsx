@@ -5,6 +5,8 @@ import { useStore, egp } from '../store'
 import { AREAS, activeAreas, areaFee } from '../lib/pricing'
 import { api, cartPayload } from '../lib/api'
 import { Img } from '../components/ui'
+import { compressImage, dataUrlKb } from '../lib/image'
+import { SITE } from '../lib/site'
 
 const COUPON_ERR = {
   invalid: ['كود غير صالح', 'Invalid code'], expired: ['انتهت صلاحية الكود', 'This code has expired'],
@@ -65,9 +67,12 @@ const FIELD_ERR = { name: ['الاسم مطلوب', 'Name is required'], phone: 
 const PHONE = /^01[0125][0-9]{8}$/
 
 export default function Checkout() {
-  const { t, lang, cart, quote, user, areaId, setAreaId, coupon, clearCart, rememberOrder, setCoupon } = useStore()
+  const { t, lang, cart, quote, user, areaId, setAreaId, coupon, clearCart, rememberOrder, setCoupon, openAuth } = useStore()
   const nav = useNavigate()
-  const [f, setF] = useState({ name: user?.name || '', phone: user?.phone || '', email: user?.email || '', street: user?.street || '', landmark: '', notes: '', giftNote: '', pay: 'cod', walletPhone: '', notifySms: true })
+  const [f, setF] = useState({ name: user?.name || '', phone: user?.phone || '', email: user?.email || '', street: user?.street || '', landmark: '', notes: '', giftNote: '', pay: 'cod', walletPhone: '', paymentRef: '', notifyEmail: true })
+  const [proof, setProof] = useState(null)          // InstaPay receipt: { dataUrl, name, kb }
+  const [proofErr, setProofErr] = useState('')
+  const [copied, setCopied] = useState(false)
   const [errors, setErrors] = useState({}); const [loading, setLoading] = useState(false); const [fatal, setFatal] = useState('')
   const [addresses, setAddresses] = useState([]); const [addrId, setAddrId] = useState('')
   useEffect(() => { if (!user) return; setF((x) => ({ ...x, name: x.name || user.name || '', phone: x.phone || user.phone || '', email: x.email || user.email || '' }))
@@ -84,6 +89,7 @@ export default function Checkout() {
     if (!areaId) e.areaId = 1
     if (f.street.trim().length < 5) e.street = 1
     if (f.pay === 'wallet' && f.walletPhone && !PHONE.test(f.walletPhone)) e.walletPhone = 1
+    if (f.pay === 'instapay' && !proof?.dataUrl) setProofErr(t('من فضلك ارفع صورة إيصال التحويل', 'Please upload a photo of the transfer receipt'))
     setErrors(e); if (Object.keys(e).length) document.querySelector(`[name="${Object.keys(e)[0]}"]`)?.focus()
     return !Object.keys(e).length
   }
@@ -94,7 +100,8 @@ export default function Checkout() {
     try {
       const r = await api('/orders', { method: 'POST', body: {
         items: cartPayload(cart), coupon, paymentMethod: f.pay, addressId: addrId || undefined, giftNote: f.giftNote,
-        customer: { name: f.name, phone: f.phone, email: f.email, walletPhone: f.walletPhone, notifySms: f.notifySms },
+        ...(f.pay === 'instapay' ? { paymentProof: proof?.dataUrl, paymentRef: f.paymentRef || '' } : {}),
+        customer: { name: f.name, phone: f.phone, email: f.email, walletPhone: f.walletPhone, notifyEmail: f.notifyEmail },
         address: { areaId, street: f.street, landmark: f.landmark, notes: f.notes },
       } })
       rememberOrder(r.order.id, r.key); clearCart(); setCoupon('')
@@ -111,14 +118,29 @@ export default function Checkout() {
   }
   const E = ({ k }) => errors[k] ? <p className="text-xs text-red-700 mt-1">{t(...FIELD_ERR[k])}</p> : null
   const inp = (k, ph, props = {}) => <div className={props.wide ? 'sm:col-span-2' : ''}><input name={k} className={`input ${errors[k] ? '!border-red-400' : ''}`} placeholder={ph} value={f[k]} onChange={set(k)} aria-invalid={!!errors[k]} {...props} wide={undefined} /><E k={k} /></div>
-  const PAY = [['cod', '💵', 'الدفع عند الاستلام', 'Cash on Delivery', 'ادفع نقداً عند وصول طلبك', 'Pay cash when your order arrives'], ['card', '💳', 'بطاقة بنكية', 'Credit / Debit Card', 'Visa · Mastercard · Meeza عبر Paymob', 'Visa · Mastercard · Meeza via Paymob'], ['wallet', '📱', 'محفظة إلكترونية', 'Mobile Wallet', 'فودافون كاش · اتصالات كاش · أورانج كاش', 'Vodafone Cash · Etisalat Cash · Orange Cash']]
+  // Card / wallet run through Paymob, so they only appear once real keys exist — otherwise the
+  // shop takes cash on delivery and InstaPay transfers (the customer uploads the receipt).
+  const PAY = [
+    ['cod', '💵', 'الدفع عند الاستلام', 'Cash on Delivery', 'ادفع نقداً عند وصول طلبك', 'Pay cash when your order arrives'],
+    ...(SITE.instapay ? [['instapay', '📲', 'تحويل إنستاباي', 'InstaPay transfer', 'حوّل المبلغ ثم ارفع صورة الإيصال', 'Transfer the amount, then upload the receipt']] : []),
+    ...(SITE.payments?.card ? [['card', '💳', 'بطاقة بنكية', 'Credit / Debit Card', 'Visa · Mastercard · Meeza', 'Visa · Mastercard · Meeza'], ['wallet', '📱', 'محفظة إلكترونية', 'Mobile Wallet', 'فودافون كاش · اتصالات كاش · أورانج كاش', 'Vodafone Cash · Etisalat Cash · Orange Cash']] : []),
+  ]
+  const pickProof = async (file) => {
+    setProofErr('')
+    if (!file) return
+    if (!/^image\//.test(file.type)) return setProofErr(t('الملف لازم يكون صورة', 'The file must be an image'))
+    try {
+      const dataUrl = await compressImage(file)
+      setProof({ dataUrl, name: file.name, kb: dataUrlKb(dataUrl) })
+    } catch { setProofErr(t('تعذر قراءة الصورة، جرّب صورة تانية', 'Could not read that image, please try another')) }
+  }
 
   return (
     <section className="container-x py-12">
       <h1 className="h-title mb-2">{t('إتمام الطلب', 'Checkout')}</h1>
       <div className="mb-8 text-sm">{user
         ? <p className="text-ink/60">✓ {t('مسجل الدخول باسم', 'Signed in as')} <b className="text-choco">{user.email}</b> — {t('سيُحفظ الطلب في حسابك', 'order will be saved to your account')}</p>
-        : <div className="bg-white rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between"><span className="text-ink/70">{t('تطلب كضيف — لا تحتاج لحساب.', 'Checking out as a guest — no account needed.')}</span><Link to="/login?next=/checkout" className="text-gold underline">{t('لديك حساب؟ سجل الدخول', 'Have an account? Sign in')}</Link></div>}</div>
+        : <div className="bg-white rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between"><span className="text-ink/70">{t('تطلب كضيف — لا تحتاج لحساب.', 'Checking out as a guest — no account needed.')}</span><button type="button" onClick={() => openAuth('/checkout')} className="text-gold underline">{t('لديك حساب؟ سجل الدخول', 'Have an account? Sign in')}</button></div>}</div>
       <form onSubmit={submit} noValidate className="grid lg:grid-cols-3 gap-10">
         <div className="lg:col-span-2 space-y-8">
           <fieldset className="card p-6 grid sm:grid-cols-2 gap-4">
@@ -126,7 +148,7 @@ export default function Checkout() {
             {inp('name', t('الاسم الكامل *', 'Full name *'), { autoComplete: 'name' })}
             {inp('phone', t('رقم الموبايل * 01xxxxxxxxx', 'Mobile * 01xxxxxxxxx'), { type: 'tel', inputMode: 'numeric', maxLength: 11, autoComplete: 'tel', dir: 'ltr' })}
             {inp('email', t('البريد الإلكتروني (لتأكيد الطلب)', 'Email (for confirmation)'), { type: 'email', autoComplete: 'email', wide: true, dir: 'ltr' })}
-            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.notifySms} onChange={set('notifySms')} className="accent-choco" />{t('أرسل لي تحديثات الطلب على البريد (إن وُجد)', 'Email me order updates (if provided)')}</label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.notifyEmail} onChange={set('notifyEmail')} className="accent-choco" />{t('أرسل لي تحديثات الطلب على البريد (إن وُجد)', 'Email me order updates (if provided)')}</label>
           </fieldset>
           <fieldset className="card p-6 grid sm:grid-cols-2 gap-4">
             <legend className="font-serif text-xl text-choco px-2">٢. {t('عنوان التوصيل', 'Delivery Address')}</legend>
@@ -142,14 +164,40 @@ export default function Checkout() {
             <legend className="font-serif text-xl text-choco px-2">٣. {t('طريقة الدفع', 'Payment')}</legend>
             {PAY.map(([k, i, a, e, da, de]) => <label key={k} className={`flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition ${f.pay === k ? 'border-gold bg-gold/5' : 'border-choco/10 hover:border-caramel'}`}><input type="radio" name="pay" value={k} checked={f.pay === k} onChange={set('pay')} className="accent-choco" /><span className="text-2xl">{i}</span><span><b className="text-choco text-sm block">{t(a, e)}</b><span className="text-xs text-ink/50">{t(da, de)}</span></span></label>)}
             {f.pay === 'wallet' && <div className="animate-fadeUp">{inp('walletPhone', t('رقم المحفظة (إن كان مختلفاً عن رقم الموبايل)', 'Wallet number (if different from mobile)'), { type: 'tel', maxLength: 11, dir: 'ltr' })}</div>}
-            {f.pay !== 'cod' && <p className="text-[11px] text-ink/50 flex items-center gap-1">🔒 {t('سيتم تحويلك إلى صفحة الدفع الآمنة من Paymob. لا نحتفظ ببيانات بطاقتك.', 'You will be redirected to Paymob\'s secure page. We never store card details.')}</p>}
+            {(f.pay === 'card' || f.pay === 'wallet') && <p className="text-[11px] text-ink/50 flex items-center gap-1">🔒 {t('سيتم تحويلك إلى صفحة الدفع الآمنة. لا نحتفظ ببيانات بطاقتك.', 'You will be redirected to a secure payment page. We never store card details.')}</p>}
+            {f.pay === 'instapay' && SITE.instapay && (
+              <div className="animate-fadeUp rounded-2xl border border-caramel/40 bg-caramel/5 p-4 space-y-3 text-sm">
+                <p className="font-semibold text-choco">{t('١. حوّل المبلغ على عنوان إنستاباي ده', '1. Transfer the amount to this InstaPay address')}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <code dir="ltr" className="bg-white border border-caramel/40 rounded-xl px-3 py-2 text-choco select-all">{SITE.instapay}</code>
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(SITE.instapay); setCopied(true); setTimeout(() => setCopied(false), 2000) }} className="text-xs text-gold underline">{copied ? '✓' : t('نسخ', 'Copy')}</button>
+                  <span className="text-ink/70">{t('المبلغ:', 'Amount:')} <b className="text-choco">{egp(quote.total, lang)}</b></span>
+                </div>
+                <p className="font-semibold text-choco">{t('٢. ارفع صورة إيصال التحويل', '2. Upload a photo of the transfer receipt')}</p>
+                {proof ? (
+                  <div className="flex items-center gap-3 bg-white rounded-xl p-3 border border-choco/10">
+                    <img src={proof.dataUrl} alt="" className="w-16 h-16 object-cover rounded-lg border border-choco/10" />
+                    <div className="flex-1 min-w-0 text-xs text-ink/60"><p className="truncate">{proof.name || 'receipt.jpg'}</p><p>{proof.kb} KB</p></div>
+                    <button type="button" onClick={() => setProof(null)} className="text-xs text-red-700 underline">{t('حذف', 'Remove')}</button>
+                  </div>
+                ) : (
+                  <label className="flex items-center gap-2 justify-center border-2 border-dashed border-caramel/60 rounded-xl py-6 cursor-pointer text-ink/60 hover:border-gold hover:text-choco transition">
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => pickProof(e.target.files?.[0])} />
+                    📎 {t('اضغط لاختيار صورة الإيصال', 'Tap to choose the receipt image')}
+                  </label>
+                )}
+                {proofErr && <p className="text-xs text-red-700">{proofErr}</p>}
+                {inp('paymentRef', t('اسم صاحب التحويل أو الرقم المرجعي (اختياري)', 'Sender name or reference (optional)'))}
+                <p className="text-[11px] text-ink/50">⏳ {t('يتم تأكيد طلبك فور مراجعة التحويل — عادةً خلال ساعات قليلة، ونتواصل معاك لو حصل أي مشكلة.', 'Your order is confirmed as soon as we check the transfer — usually within a few hours. We will contact you if anything is wrong.')}</p>
+              </div>
+            )}
           </fieldset>
           <fieldset className="card p-6"><legend className="font-serif text-xl text-choco px-2">🎁 {t('رسالة هدية (اختياري)', 'Gift message (optional)')}</legend><textarea maxLength={160} rows="2" className="input" value={f.giftNote} onChange={set('giftNote')} placeholder={t('تُطبع على كارت داخل الطلب', 'Printed on a card inside the order')} /></fieldset>
         </div>
         <div className="space-y-4 lg:sticky lg:top-36 h-fit">
           <Summary phone={f.phone} showItems />
           {fatal && <p className="text-sm text-red-700 bg-red-50 rounded-xl p-3">{fatal}</p>}
-          <button disabled={loading} className="btn-primary w-full !py-4 disabled:opacity-60">{loading ? t('جارٍ إنشاء الطلب…', 'Placing order…') : f.pay === 'cod' ? `${t('تأكيد الطلب', 'Place Order')} · ${egp(quote.total, lang)}` : `${t('ادفع الآن', 'Pay now')} · ${egp(quote.total, lang)}`}</button>
+          <button disabled={loading} className="btn-primary w-full !py-4 disabled:opacity-60">{loading ? t('جارٍ إنشاء الطلب…', 'Placing order…') : f.pay === 'cod' ? `${t('تأكيد الطلب', 'Place Order')} · ${egp(quote.total, lang)}` : f.pay === 'instapay' ? `${t('إرسال الطلب والإيصال', 'Send order & receipt')} · ${egp(quote.total, lang)}` : `${t('ادفع الآن', 'Pay now')} · ${egp(quote.total, lang)}`}</button>
           <p className="text-[11px] text-center text-ink/50">{t('بالضغط أنت توافق على', 'By ordering you agree to our')} <Link to="/policy/terms" className="underline">{t('الشروط', 'Terms')}</Link> {t('و', '&')} <Link to="/policy/returns" className="underline">{t('سياسة الاسترجاع', 'Return Policy')}</Link></p>
         </div>
       </form>

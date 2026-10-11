@@ -33,7 +33,7 @@ const Loading = () => <div className="min-h-screen grid place-items-center bg-cr
 
 // Live catalog (prices, stock, areas, box sizes edited in /admin) → hydrate shared modules, then render.
 fetch('/api/catalog').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((c) => {
-  if (c) { setCatalog(c); setPricing({ ...(c.shipping || {}), offers: c.offers || [] }); setSite(c.site) }
+  if (c) { setCatalog(c); setPricing({ ...(c.shipping || {}), offers: c.offers || [] }); setSite({ ...(c.site || {}), payments: c.payments }) }
   ReactDOM.createRoot(document.getElementById('root')).render(
     <StoreProvider><HashRouter><Routes>
       <Route path="/admin/*" element={<Suspense fallback={<Loading />}><AdminApp /></Suspense>} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useStore, egp } from '../store'
+import AuthModal from './AuthModal'
 import { Img, Heart } from './ui'
 import { SITE, socials, waLink, telLink, hasAddress, loc } from '../lib/site'
 import { tr } from '../i18n'
@@ -13,7 +14,7 @@ const NAV = [['/', 'الرئيسية', 'Home'], ['/shop', 'المتجر', 'Shop'
 import Logo from './Logo'
 
 function Header() {
-  const { t, lang, setLang, count, setCartOpen, wish, user } = useStore()
+  const { t, lang, setLang, count, setCartOpen, wish, user, openAuth } = useStore()
   const [open, setOpen] = useState(false); const [scrolled, setScrolled] = useState(false)
   const loc = useLocation()
   useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [loc.pathname])
@@ -31,7 +32,8 @@ function Header() {
           <div className="justify-self-center"><Logo height={scrolled ? 56 : 72} priority className="transition-all duration-300" /></div>
           <div className="flex items-center justify-self-end">
             {isTeam(user) && <Link to="/admin" className="hidden sm:inline-flex items-center gap-1 me-1 text-[11px] font-semibold bg-choco text-gold rounded-full px-3 py-1.5 hover:bg-gold hover:text-choco transition">⚙ {t('لوحة الإدارة', 'Admin Dashboard')}</Link>}
-            <Link to={user ? '/account' : '/login'} className={`${icon} hidden sm:grid`} aria-label="account"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></Link>
+            {user ? <Link to="/account" className={`${icon} hidden sm:grid`} aria-label="account"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></Link>
+              : <button onClick={() => openAuth()} className={`${icon} hidden sm:grid`} aria-label="sign in"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></button>}
             <Link to="/wishlist" className={icon} aria-label="wishlist"><Heart />{wish.length > 0 && <span className="absolute top-1 end-1 w-4 h-4 bg-gold text-[10px] rounded-full grid place-items-center text-choco font-bold">{wish.length}</span>}</Link>
             <button onClick={() => setCartOpen(true)} className={icon} aria-label="cart"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>{count > 0 && <span className="absolute top-1 end-1 w-4 h-4 bg-choco text-[10px] rounded-full grid place-items-center text-cream">{count}</span>}</button>
           </div>
@@ -40,11 +42,13 @@ function Header() {
           {NAV.map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `relative py-1 transition hover:text-gold after:absolute after:-bottom-0.5 after:start-0 after:h-px after:bg-gold after:transition-all ${isActive ? 'text-gold after:w-full' : 'text-choco after:w-0 hover:after:w-full'}`}>{t(ar, en)}</NavLink>)}
         </nav>
       </header>
+      <AuthModal />
       <div className={`fixed inset-0 z-50 lg:hidden transition ${open ? 'visible' : 'invisible'}`}>
         <div className={`absolute inset-0 bg-choco/50 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} />
         <aside className={`absolute top-0 bottom-0 start-0 w-80 max-w-[85%] bg-cream p-6 transition-transform duration-500 ${open ? 'translate-x-0' : lang === 'ar' ? 'translate-x-full' : '-translate-x-full'}`}>
           <div className="flex justify-between items-center mb-8"><Logo height={56} /><button onClick={() => setOpen(false)} className="text-2xl text-choco">×</button></div>
-          {[...NAV, [user ? '/account' : '/login', 'حسابي', 'My Account'], ...(isTeam(user) ? [['/admin', 'لوحة الإدارة', 'Admin Dashboard']] : []), ['/track', 'تتبع الطلب', 'Track Order']].map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `block py-3 border-b border-choco/10 font-serif text-lg ${isActive ? 'text-gold' : 'text-choco'}`}>{t(ar, en)}</NavLink>)}
+          {[...NAV, ...(user ? [['/account', 'حسابي', 'My Account']] : []), ...(isTeam(user) ? [['/admin', 'لوحة الإدارة', 'Admin Dashboard']] : []), ['/track', 'تتبع الطلب', 'Track Order']].map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `block py-3 border-b border-choco/10 font-serif text-lg ${isActive ? 'text-gold' : 'text-choco'}`}>{t(ar, en)}</NavLink>)}
+          {!user && <button onClick={() => { setOpen(false); openAuth() }} className="block w-full text-start py-3 border-b border-choco/10 font-serif text-lg text-gold">{t('دخول / إنشاء حساب', 'Sign in / Register')}</button>}
         </aside>
       </div>
     </>

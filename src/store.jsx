@@ -19,6 +19,11 @@ export function StoreProvider({ children }) {
   const [areaId, setAreaId] = usePersist('moda_area', '')
   const [toast, setToast] = useState(null)
   const [cartOpen, setCartOpen] = useState(false)
+  // Sign-in is a layer over the shop, not a page of its own: the store is always the first thing a
+  // visitor sees, and even a bookmarked /#/login or /#/admin lands on the shop with the dialog open.
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authNext, setAuthNext] = useState(null)
+  const openAuth = (next = null) => { setAuthNext(next); setAuthOpen(true) }
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr' }, [lang])
   const t = useCallback((o, en) => (typeof o === 'string' ? (lang === 'ar' ? o : en) : o?.[lang]), [lang])
@@ -55,8 +60,7 @@ export function StoreProvider({ children }) {
   }, [])
   useEffect(() => { refreshSession() }, [refreshSession])
   const signIn = async (provider, data = {}) => {
-    if (provider === 'google') { window.location.href = `/api/auth/signin/google?callbackUrl=${encodeURIComponent(data.callbackUrl || '/account')}`; return }
-    const path = { credentials: '/auth/signin/credentials', register: '/auth/register', otp: '/auth/otp/verify' }[provider]
+    const path = { credentials: '/auth/signin/credentials', register: '/auth/register' }[provider]
     const r = await api(path, { method: 'POST', body: data }); await refreshSession(); return r
   }
   const signOut = async () => { await api('/auth/signout', { method: 'POST' }).catch(() => {}); setUser(null); setWish([]) }
@@ -73,7 +77,7 @@ export function StoreProvider({ children }) {
   const base = q.error ? { subtotal, discount: 0, shipping: 0, total: subtotal, remainingForFree: 0 } : q
   const quote = coupon && sq && !sq.error ? { ...sq, couponError: sq.couponError || (sq.coupon ? null : { ok: false, error: 'invalid' }) } : base
 
-  return <Ctx.Provider value={{ lang, setLang, t, cart, addToCart, setQty, subtotal, count, wish, toggleWish, user, setUser, authReady, signIn, signOut, refreshSession, orderKey, myOrders, rememberOrder, clearCart, updateCartItem, coupon, setCoupon, areaId, setAreaId, quote, toast, notify, cartOpen, setCartOpen, product }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ lang, setLang, t, cart, addToCart, setQty, subtotal, count, wish, toggleWish, user, setUser, authReady, signIn, signOut, refreshSession, orderKey, myOrders, rememberOrder, clearCart, updateCartItem, coupon, setCoupon, areaId, setAreaId, quote, toast, notify, cartOpen, setCartOpen, product, authOpen, authNext, openAuth, closeAuth: () => setAuthOpen(false) }}>{children}</Ctx.Provider>
 }
 export const useStore = () => useContext(Ctx)
 export const egp = (n, lang) => lang === 'ar' ? `${n.toLocaleString('ar-EG')} ج.م` : `${n.toLocaleString('en-US')} EGP`

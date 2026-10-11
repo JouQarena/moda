@@ -1,4 +1,4 @@
-// Lightweight Portable Text renderer (Sanity rich text) — headings, paragraphs, quotes, lists, marks, links, images.
+// Lightweight rich-text renderer for the block bodies edited in /admin → Blog / Content.
 import { Img } from './ui'
 const slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
 const spanText = (b) => (b.children || []).map((c) => c.text).join('')

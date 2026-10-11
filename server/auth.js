@@ -1,6 +1,5 @@
-// Auth — mirrors NextAuth/Auth.js semantics (providers, session endpoint & shape, cookie name)
-// so the frontend can move to `next-auth` with minimal changes.
-//  Providers: credentials (mobile or email + password, no verification) · Google OAuth
+// Auth — session endpoint & cookie shape follow the Auth.js/NextAuth conventions, but the
+// implementation is our own. Single provider: mobile number or email + password (no verification).
 import crypto from 'node:crypto'
 import * as db from './db.js'
 import { body, cookies, cookie, isProd, PHONE, EMAIL, limited, clientIp } from './http.js'
@@ -9,7 +8,7 @@ import { notify } from './notify/index.js'
 const env = process.env
 const COOKIE = isProd ? '__Secure-moda.session-token' : 'moda.session-token'
 const MAX_AGE = 30 * 24 * 3600
-const APP_URL = env.APP_URL || ''           // e.g. https://modasweets.com  (needed for Google callback)
+const APP_URL = env.APP_URL || ''           // public site URL, used for links inside emails
 
 // ── password hashing (scrypt) ──
 export const hash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return `scrypt$${salt}$${crypto.scryptSync(pw, salt, 64).toString('hex')}` }
@@ -47,12 +46,7 @@ export const authRoutes = {
   // NextAuth-compatible: returns {} when signed out
   'GET /api/auth/session': (req) => { const s = getSession(req); return [200, s ? { user: s.user, expires: s.expires } : {}] },
 
-  'GET /api/auth/providers': () => [200, {
-    credentials: { id: 'credentials', name: 'Phone or email + password' },
-    // `enabled: false` in production (no GOOGLE_CLIENT_ID) → the sign-in page hides the Google button
-    // instead of offering a button that would fail with google_not_configured.
-    google: { id: 'google', name: 'Google', enabled: !!env.GOOGLE_CLIENT_ID || !isProd, mock: !env.GOOGLE_CLIENT_ID && !isProd },
-  }],
+  'GET /api/auth/providers': () => [200, { credentials: { id: 'credentials', name: 'Phone or email + password' } }],
 
   // Sign-up: name + mobile + password. Email is optional — no email or SMS verification needed.
   'POST /api/auth/register': async (req) => {
@@ -79,35 +73,6 @@ export const authRoutes = {
     if (!user?.passwordHash) { verify('x', 'scrypt$00$00'); return [401, { error: 'CredentialsSignin' }] }
     if (!verify(String(b.password || ''), user.passwordHash)) return [401, { error: 'CredentialsSignin' }]
     return [200, { user: publicUser(user) }, startSession(user)]
-  },
-
-  // ── Google OAuth (Authorization Code flow) ──
-  'GET /api/auth/signin/google': (req, url) => {
-    const next = url.searchParams.get('callbackUrl') || '/account'
-    if (!env.GOOGLE_CLIENT_ID) {
-      if (isProd) return [503, { error: 'google_not_configured' }]
-      // DEV MOCK: simulates a Google account so the flow can be tested without credentials
-      const email = 'google.tester@example.com'
-      const user = db.find('users', (u) => u.email === email) || newUser({ name: 'Google Tester', email, image: null, providers: ['google'] })
-      return [302, null, { ...startSession(user), Location: '/#' + next }]
-    }
-    const state = crypto.randomBytes(16).toString('hex')
-    const p = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: `${APP_URL}/api/auth/callback/google`, response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })
-    return [302, null, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + p, 'Set-Cookie': [cookie('moda.oauth-state', state, 600), cookie('moda.callback', next, 600)] }]
-  },
-  'GET /api/auth/callback/google': async (req, url) => {
-    const c = cookies(req)
-    if (!url.searchParams.get('code') || url.searchParams.get('state') !== c['moda.oauth-state']) return [302, null, { Location: '/#/login?error=OAuthState' }]
-    const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: url.searchParams.get('code'), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: `${APP_URL}/api/auth/callback/google`, grant_type: 'authorization_code' }) }).then((r) => r.json())
-    if (!tr.access_token) return [302, null, { Location: '/#/login?error=OAuthCallback' }]
-    const g = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tr.access_token}` } }).then((r) => r.json())
-    if (!g.email_verified) return [302, null, { Location: '/#/login?error=EmailNotVerified' }]
-    const email = g.email.toLowerCase()
-    let user = db.find('users', (u) => u.googleId === g.sub || u.email === email)
-    user = user ? db.upsert('users', { ...user, googleId: g.sub, image: user.image || g.picture, providers: [...new Set([...user.providers, 'google'])] })
-      : newUser({ name: g.name, email, image: g.picture, googleId: g.sub, providers: ['google'] })
-    const cb = c['moda.callback'] && c['moda.callback'] !== '/account' ? c['moda.callback'] : roleOf(user) === 'customer' ? '/account' : '/admin'
-    return [302, null, { ...startSession(user), Location: '/#' + cb }]
   },
 
   'POST /api/auth/signout': (req) => {

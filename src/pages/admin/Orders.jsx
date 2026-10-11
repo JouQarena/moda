@@ -5,7 +5,7 @@ import { fillingById } from '../../lib/giftbox'
 import Logo from '../../components/Logo'
 import { useLoad, aapi, useAdmin, Card, PageTitle, Spinner, Status, money, dt, STATUS, NEXT, Btn, Input, Select, Textarea, Table, Td, Empty, errText, Drawer } from './kit'
 
-const PAY = { cod: ['عند الاستلام', 'COD'], card: ['بطاقة', 'Card'], wallet: ['محفظة', 'Wallet'] }
+const PAY = { cod: ['عند الاستلام', 'COD'], instapay: ['تحويل إنستاباي', 'InstaPay transfer'], card: ['بطاقة', 'Card'], wallet: ['محفظة', 'Wallet'] }
 const PAYST = { paid: ['مدفوع', 'Paid', 'text-green-700'], cod_due: ['مستحق عند الاستلام', 'Due on delivery', 'text-caramel'], pending: ['بانتظار', 'Pending', 'text-yellow-700'], failed: ['فشل', 'Failed', 'text-red-700'], error: ['خطأ', 'Error', 'text-red-700'] }
 const RIB = { gold: ['ذهبي', 'Gold'], burgundy: ['عنابي', 'Burgundy'], ivory: ['عاجي', 'Ivory'], choco: ['شوكولاتة', 'Chocolate'] }
 
@@ -66,12 +66,19 @@ function Slip({ o, t, lang }) {
 export function OrderDetail() {
   const { id } = useParams(); const { t, lang } = useStore(); const { isAdmin } = useAdmin()
   const { data, reload, setData } = useLoad('/orders/' + encodeURIComponent(id))
-  const [st, setSt] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null); const [staff, setStaff] = useState(''); const [preview, setPreview] = useState(null)
+  const [st, setSt] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null); const [staff, setStaff] = useState(''); const [preview, setPreview] = useState(null); const [payRef, setPayRef] = useState('')
   if (!data) return <Spinner />
   const o = data.order; const final = ['delivered', 'cancelled'].includes(o.status); const locked = final && !isAdmin
   const change = async (status) => {
     if (status === 'cancelled' && !window.confirm(t('إلغاء الطلب؟ سيتم إرجاع المخزون وإخطار العميل.', 'Cancel this order? Stock will be released and the customer notified.'))) return
     setBusy(true); setErr(null); try { await aapi(`/orders/${o.id}/status`, { method: 'POST', body: { status, note } }); setNote(''); setSt(''); await reload() } catch (e) { setErr(errText(e, t)) } finally { setBusy(false) } }
+  // Manual transfer (InstaPay): verify the uploaded receipt, then confirm or reject the payment.
+  const pay = async (status) => {
+    if (status === 'failed' && !window.confirm(t('رفض التحويل؟ سيبقى الطلب بانتظار الدفع وسيُخطر العميل.', 'Reject the transfer? The order stays awaiting payment and the customer is notified.'))) return
+    setBusy(true); setErr(null)
+    try { const r = await aapi(`/orders/${o.id}/payment`, { method: 'POST', body: { status, ref: payRef || o.payment.ref || '', note } }); setData({ ...data, order: r.order }); setNote('') }
+    catch (e) { setErr(errText(e, t)) } finally { setBusy(false) }
+  }
   const addNote = async () => { if (!staff.trim()) return; const r = await aapi(`/orders/${o.id}/note`, { method: 'POST', body: { text: staff } }); setData({ ...data, order: r.order }); setStaff('') }
   const next = NEXT[o.status]
   return <>
@@ -90,7 +97,7 @@ export function OrderDetail() {
               {next && <Btn kind="gold" disabled={busy} onClick={() => change(next)} className="mb-3">→ {t(STATUS[next][0], STATUS[next][1])}</Btn>}
               <div className="grid sm:grid-cols-[1fr_2fr_auto] gap-2"><select className="border border-choco/15 rounded-xl px-3 py-2 text-sm bg-white" value={st} onChange={(e) => setSt(e.target.value)}><option value="">{t('اختر حالة…', 'Choose status…')}</option>{Object.keys(STATUS).filter((s) => s !== 'pending_payment' && s !== o.status).map((s) => <option key={s} value={s}>{t(STATUS[s][0], STATUS[s][1])}</option>)}</select>
                 <Input placeholder={t('ملاحظة للعميل (اختياري)', 'Note to customer (optional)')} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /><Btn disabled={!st || busy} onClick={() => change(st)}>{t('تحديث', 'Update')}</Btn></div>
-              <p className="text-[11px] text-ink/40 mt-2">📣 {t('كل تغيير يرسل بريداً/رسالة SMS للعميل ويظهر في صفحة تتبع الطلب.', 'Every change emails/SMSes the customer and appears on their tracking timeline.')}</p></>}
+              <p className="text-[11px] text-ink/40 mt-2">📣 {t('كل تغيير يرسل بريداً للعميل (إن كان لديه بريد) ويظهر في صفحة تتبع الطلب.', 'Every change emails the customer (if they gave an email) and appears on their tracking timeline.')}</p></>}
             {err && <p className="text-sm text-red-700 mt-2">{err}</p>}
             <ol className="mt-5 border-s-2 border-choco/10 ms-2 space-y-3">{[...o.timeline].reverse().map((e, i) => <li key={i} className="ps-5 relative"><span className="absolute -start-[7px] top-1.5 w-3 h-3 rounded-full bg-gold ring-4 ring-white" /><div className="flex flex-wrap items-center gap-2"><Status s={e.status} /><span className="text-[11px] text-ink/40">{dt(e.at, lang)}{e.by && ` · ${e.by}`}</span></div>{e.note && <p className="text-xs text-ink/60 mt-1">“{e.note}”</p>}</li>)}</ol>
           </Card>
@@ -98,9 +105,23 @@ export function OrderDetail() {
         <div className="space-y-4">
           <Card className="p-5 text-sm space-y-1"><h2 className="font-serif text-lg text-choco mb-2">{t('العميل', 'Customer')}</h2><p className="font-medium">{o.customer.name} {o.guest && <span className="text-[10px] bg-cream px-2 py-0.5 rounded-full">{t('زائر', 'Guest')}</span>}</p><p dir="ltr" className="text-start"><a href={`tel:${o.customer.phone}`} className="text-gold">{o.customer.phone}</a> · <a href={`https://wa.me/2${o.customer.phone}`} target="_blank" rel="noreferrer" className="text-green-700">WhatsApp</a></p>{o.customer.email && <p dir="ltr" className="text-start text-ink/60">{o.customer.email}</p>}</Card>
           <Card className="p-5 text-sm space-y-1"><h2 className="font-serif text-lg text-choco mb-2">{t('التوصيل', 'Delivery')}</h2><p>{o.address.street}</p>{o.address.landmark && <p className="text-ink/60">{o.address.landmark}</p>}<p>{o.address.areaName} · Cairo</p>{o.address.notes && <p className="text-xs bg-cream rounded-lg p-2 mt-2">{o.address.notes}</p>}{o.deliveryDate && <p className="text-xs mt-1">📅 {o.deliveryDate}</p>}</Card>
-          <Card className="p-5 text-sm space-y-1"><h2 className="font-serif text-lg text-choco mb-2">{t('الدفع', 'Payment')}</h2><p>{t(...PAY[o.payment.method])} · <span className={PAYST[o.payment.status]?.[2]}>{t(...(PAYST[o.payment.status] || [o.payment.status, o.payment.status]).slice(0, 2))}</span></p>{o.payment.txnId && <p className="text-xs text-ink/50 font-mono" dir="ltr">txn {o.payment.txnId}</p>}{o.payment.mode === 'mock' && o.payment.provider && <p className="text-[11px] text-caramel">Paymob sandbox (mock)</p>}</Card>
+          <Card className="p-5 text-sm space-y-2"><h2 className="font-serif text-lg text-choco mb-2">{t('الدفع', 'Payment')}</h2>
+            <p>{t(...(PAY[o.payment.method] || [o.payment.method, o.payment.method]))} · <span className={PAYST[o.payment.status]?.[2]}>{t(...(PAYST[o.payment.status] || [o.payment.status, o.payment.status]).slice(0, 2))}</span></p>
+            {o.payment.ref && <p className="text-xs text-ink/60">{t('الرقم المرجعي للتحويل', 'Transfer reference')}: <span dir="ltr">{o.payment.ref}</span></p>}
+            {o.payment.txnId && <p className="text-xs text-ink/50 font-mono" dir="ltr">txn {o.payment.txnId}</p>}
+            {o.payment.mode === 'mock' && o.payment.provider && o.payment.provider !== 'manual' && <p className="text-[11px] text-caramel">Paymob sandbox (mock)</p>}
+            {o.payment.proof && <div className="pt-2"><p className="text-xs text-ink/50 mb-1">{t('إيصال التحويل المرفوع', 'Transfer receipt uploaded')}</p><a href={o.payment.proof} target="_blank" rel="noreferrer" title={t('افتح الصورة كاملة', 'Open full size')}><img src={o.payment.proof} alt={t('إيصال التحويل', 'Transfer receipt')} className="w-full rounded-xl border border-choco/10 hover:opacity-90" /></a></div>}
+            {o.payment.provider === 'manual' && o.payment.status !== 'paid' && (
+              <div className="border-t border-choco/10 pt-3 space-y-2">
+                <Input dir="ltr" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder={o.payment.ref || t('الرقم المرجعي (اختياري)', 'Reference (optional)')} />
+                <div className="flex gap-2"><Btn kind="gold" disabled={busy} onClick={() => pay('paid')} className="flex-1">✓ {t('تأكيد استلام التحويل', 'Confirm transfer')}</Btn><Btn kind="ghost" disabled={busy} onClick={() => pay('failed')} className="text-red-700">✕ {t('رفض', 'Reject')}</Btn></div>
+                <p className="text-[11px] text-ink/40">📣 {t('عند التأكيد يتحول الطلب إلى «طلب جديد» ويصله إيميل التأكيد.', 'On confirm the order moves to “New” and the customer gets the confirmation email.')}</p>
+              </div>
+            )}
+            {o.payment.status === 'paid' && o.payment.confirmedBy && <p className="text-[11px] text-green-700">✓ {o.payment.confirmedBy} · {dt(o.payment.paidAt, lang)}</p>}
+          </Card>
           <Card className="p-5 text-sm"><h2 className="font-serif text-lg text-choco mb-2">{t('ملاحظات داخلية', 'Staff notes')}</h2><ul className="space-y-2 mb-2">{(o.staffNotes || []).map((n, i) => <li key={i} className="bg-cream rounded-lg p-2 text-xs"><p>{n.text}</p><p className="text-ink/40 mt-1">{n.by} · {dt(n.at, lang)}</p></li>)}</ul><Textarea rows={2} value={staff} onChange={(e) => setStaff(e.target.value)} placeholder={t('لا تظهر للعميل', 'Not visible to the customer')} /><Btn kind="ghost" className="mt-2 w-full" onClick={addNote}>{t('إضافة ملاحظة', 'Add note')}</Btn></Card>
-          <Card className="p-5 text-sm"><h2 className="font-serif text-lg text-choco mb-2">{t('الإشعارات المرسلة', 'Notifications sent')}</h2>{data.notifications.length ? <ul className="space-y-2">{data.notifications.map((n) => <li key={n.id} className="text-xs flex gap-2"><span>{n.channel === 'sms' ? '📱' : '✉️'}</span><span className="flex-1"><b>{n.event}</b> → <span dir="ltr">{n.to}</span><br /><span className="text-ink/40">{dt(n.createdAt, lang)} · <span className={n.status === 'failed' ? 'text-red-700' : 'text-green-700'}>{n.status}</span></span>{n.channel === 'email' && n.status === 'sent' && <a className="text-gold ms-1" href="#" onClick={async (e) => { e.preventDefault(); const r = await aapi('/outbox/' + n.id); setPreview(r.html) }}>{t('معاينة', 'Preview')}</a>}</span></li>)}</ul> : <p className="text-xs text-ink/40">—</p>}</Card>
+          <Card className="p-5 text-sm"><h2 className="font-serif text-lg text-choco mb-2">{t('الإشعارات المرسلة', 'Notifications sent')}</h2>{data.notifications.length ? <ul className="space-y-2">{data.notifications.map((n) => <li key={n.id} className="text-xs flex gap-2"><span>✉️</span><span className="flex-1"><b>{n.event}</b> → <span dir="ltr">{n.to}</span><br /><span className="text-ink/40">{dt(n.createdAt, lang)} · <span className={n.status === 'failed' ? 'text-red-700' : 'text-green-700'}>{n.status}</span></span>{n.channel === 'email' && n.status === 'sent' && <a className="text-gold ms-1" href="#" onClick={async (e) => { e.preventDefault(); const r = await aapi('/outbox/' + n.id); setPreview(r.html) }}>{t('معاينة', 'Preview')}</a>}</span></li>)}</ul> : <p className="text-xs text-ink/40">—</p>}</Card>
         </div>
       </div>
     </div>

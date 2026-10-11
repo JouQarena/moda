@@ -86,7 +86,7 @@ export function validateCoupon(code, subtotal, now = new Date()) {
 }
 
 // Resolve unit price from catalogue — never trust client prices.
-// catalog.bundles is passed by the server (from Sanity/seed) so bundle prices can't be spoofed;
+// catalog.bundles is passed by the server (from the DB or the seed) so bundle prices can't be spoofed;
 // in the browser (no catalog) the price stored on the cart line is used for display only.
 export function bundleFor(item, catalog) { return catalog?.bundles?.find((b) => b.slug === item.bundle) }
 export function unitPrice(item, catalog) {

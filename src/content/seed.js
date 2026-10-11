@@ -1,5 +1,5 @@
 // Fallback content (same shape as the GROQ projections in src/lib/content.js).
-// Used when VITE_SANITY_PROJECT_ID is not set or Sanity is unreachable. Import into Sanity with `node cms/seed-export.js`.
+// Blog posts, policies and the About page start from this seed; everything here can be edited in /admin.
 import { IMG } from '../data.js'
 const A = (ar, en) => ({ ar, en })
 const p = (ar, en) => A([{ _type: 'block', style: 'normal', children: [{ text: ar }] }], [{ _type: 'block', style: 'normal', children: [{ text: en }] }])
@@ -68,7 +68,7 @@ export const policies = [
   pol('privacy', A('سياسة الخصوصية', 'Privacy Policy'), [
     ['normal', 'نحترم خصوصيتك ونلتزم بحماية بياناتك وفقاً لقانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠.', 'We respect your privacy and protect your data in line with Egyptian Personal Data Protection Law No. 151 of 2020.'],
     ['h2', 'البيانات التي نجمعها', 'Data we collect'], ['ul', ['الاسم ورقم الموبايل والبريد الإلكتروني', 'عنوان التوصيل', 'سجل الطلبات والمفضلة', 'بيانات الاستخدام عبر ملفات تعريف الارتباط وGoogle Analytics'], ['Name, mobile number and email', 'Delivery address', 'Order history and wishlist', 'Usage data via cookies and Google Analytics']],
-    ['h2', 'كيف نستخدمها', 'How we use it'], ['normal', 'لمعالجة طلباتك وتوصيلها، إرسال تحديثات الطلب عبر البريد وSMS، وتحسين تجربتك. لا نبيع بياناتك لأي طرف ثالث.', 'To process and deliver your orders, send order updates by email and SMS, and improve your experience. We never sell your data.'],
+    ['h2', 'كيف نستخدمها', 'How we use it'], ['normal', 'لمعالجة طلباتك وتوصيلها، إرسال تحديثات الطلب عبر البريد الإلكتروني، وتحسين تجربتك. لا نبيع بياناتك لأي طرف ثالث.', 'To process and deliver your orders, send order updates by email, and improve your experience. We never sell your data.'],
     ['h2', 'الدفع', 'Payments'], ['normal', 'تتم المدفوعات عبر Paymob وفق معايير PCI-DSS. لا نخزن بيانات بطاقتك على خوادمنا.', 'Payments are processed by Paymob under PCI-DSS standards. We never store your card details.'],
     ['h2', 'حقوقك', 'Your rights'], ['normal', 'يمكنك طلب الاطلاع على بياناتك أو تعديلها أو حذفها في أي وقت عبر {email}، ويمكنك إيقاف الرسائل التسويقية من صفحة حسابك.', 'You may request access to, correction or deletion of your data at any time via {email}, and opt out of marketing from your account page.']]),
 ]
