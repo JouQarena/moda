@@ -19,7 +19,7 @@ export default function Dashboard() {
     <PageTitle title={t('لوحة التحكم', 'Dashboard')} sub={dt(new Date(), lang, { dateStyle: 'full' })} />
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <Kpi accent label={t('إيراد اليوم', 'Revenue today')} value={money(d.today.revenue, lang)} sub={t(`${d.today.orders} طلب اليوم`, `${d.today.orders} orders today`)} />
-      <Kpi label={t('بانتظار التنفيذ', 'Pending fulfilment')} value={d.pending} sub={t('جديد · مؤكد · قيد التحضير', 'New · confirmed · preparing')} />
+      <Kpi label={t('بانتظار التنفيذ', 'Pending fulfilment')} value={d.pending} sub={t('جديد، مؤكد، قيد التحضير', 'New, confirmed, preparing')} />
       <Kpi label={t('إيراد ٣٠ يوماً', '30-day revenue')} value={money(d.month.revenue, lang)} sub={t(`${d.month.orders} طلب`, `${d.month.orders} orders`)} />
       <Kpi label={t('مخزون منخفض', 'Low stock')} value={d.lowStock.length} sub={d.pendingReviews ? t(`${d.pendingReviews} تقييم بانتظار المراجعة`, `${d.pendingReviews} reviews to moderate`) : t('منتجات تحت الحد', 'Products under threshold')} />
     </div>

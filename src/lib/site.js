@@ -1,6 +1,6 @@
 // Site settings (address & contact) — ONE DB record edited in /admin → Settings.
 // Hydrated from /api/catalog before first render (src/main.jsx). Nothing here is hardcoded: empty = hidden.
-export const SITE = { address: { ar: '', en: '' }, map: '', phone: '', whatsapp: '', email: '', instapay: '', social: { instagram: '', facebook: '', tiktok: '' }, hours: { ar: '', en: '' }, payments: { card: false } }
+export const SITE = { address: { ar: '', en: '' }, map: '', phone: '', whatsapp: '', email: '', instapay: '', social: { instagram: '', facebook: '', tiktok: '' }, hours: { ar: '', en: '' }, payments: { card: false }, customers: { total: 0, real: 0, base: 50 } }
 export function setSite(s) { if (!s) return; Object.assign(SITE, s, { payments: { card: false, ...(s.payments || {}) } }, { address: { ar: '', en: '', ...(s.address || {}) }, hours: { ar: '', en: '', ...(s.hours || {}) }, social: { instagram: '', facebook: '', tiktok: '', ...(s.social || {}) } }) }
 
 export const loc = (x, lang) => (x?.[lang] || x?.ar || x?.en || '').trim()

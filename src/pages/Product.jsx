@@ -35,7 +35,7 @@ export default function Product() {
       <nav className="container-x py-5 text-xs text-ink/50" aria-label="breadcrumb"><Link to="/">{t('الرئيسية', 'Home')}</Link> / <Link to="/shop">{t('المتجر', 'Shop')}</Link> / <span className="text-choco">{t(p.name)}</span></nav>
       <section className="container-x grid md:grid-cols-2 gap-10 lg:gap-16 pb-14" itemScope itemType="https://schema.org/Product">
         <div>
-          <div className="relative rounded-3xl overflow-hidden bg-white aspect-square"><Img src={gallery[img]} alt={t(p.name)} className="w-full h-full animate-fadeUp" key={img} />{p.pure && <span className="absolute top-4 start-4 bg-choco text-gold text-xs tracking-widest px-3 py-1.5 rounded-full">MODA PURE</span>}</div>
+          <div className="relative rounded-3xl overflow-hidden bg-white aspect-square"><Img src={gallery[img]} alt={t(p.name)} className="w-full h-full animate-fadeUp" key={img} />{p.pure && <span className="absolute top-4 start-4 bg-choco text-gold text-xs px-3 py-1.5 rounded-full">MODA PURE</span>}</div>
           <div className="flex gap-3 mt-4">{gallery.map((g, i) => <button key={i} onClick={() => setImg(i)} className={`w-20 h-20 rounded-2xl overflow-hidden border-2 transition ${img === i ? 'border-gold' : 'border-transparent opacity-60'}`}><Img src={g} alt="" className="w-full h-full" /></button>)}</div>
         </div>
         <div className="animate-fadeUp">

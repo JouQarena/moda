@@ -22,14 +22,14 @@ export default function Home() {
         <div className="container-x grid lg:grid-cols-2 gap-10 items-center py-12 md:py-20">
           <div className="animate-fadeUp text-center lg:text-start order-2 lg:order-1">
             <p className="eyebrow mb-4">{t('مصنوعة يدوياً ١٠٠٪', '100% Handmade')}</p>
-            <h1 className="font-serif text-5xl md:text-7xl text-choco leading-[1.15]">{t('فخامة', 'Luxury')} <span className="italic text-gold">{t('تذوب', 'that melts')}</span><br />{t('في كل قطعة', 'in every bite')}</h1>
-            <p className="mt-6 text-ink/70 text-lg max-w-lg mx-auto lg:mx-0 leading-relaxed">{t('شوكولاتة فاخرة مصنوعة بحب في مطبخنا بالقاهرة — بجودة عالمية وسعر أقل مما تتوقع.', 'Premium chocolate crafted with love in our Cairo kitchen — world-class quality at a price you won\'t expect.')}</p>
+            <h1 className="font-serif text-5xl md:text-7xl text-choco leading-[1.15]">{t('فخامة تذوب في كل قطعة', 'Luxury that melts in every bite')}</h1>
+            <p className="mt-6 text-ink/70 text-lg max-w-lg mx-auto lg:mx-0 leading-relaxed">{t('شوكولاتة مصنوعة في مطبخنا بالقاهرة، بسعر أقل مما تتوقع.', 'Chocolate made in our Cairo kitchen, at a price that makes sense.')}</p>
             <div className="flex flex-wrap gap-3 mt-8 justify-center lg:justify-start">
               <Link to="/shop" className="btn-primary">{t('تسوق الآن', 'Shop Now')} <span className="rtl:rotate-180">→</span></Link>
               <Link to="/gift-builder" className="btn-outline">{t('صمم علبة هدية', 'Build a Gift Box')}</Link>
             </div>
             <div className="flex gap-8 mt-10 justify-center lg:justify-start text-choco">
-              {[['+١٠', '+10', 'نكهة', 'Fillings'], ['٤.٩', '4.9', 'تقييم العملاء', 'Rating'], ['+٥٠٠٠', '+5k', 'عميل سعيد', 'Happy clients']].map(([a, e, la, le]) => <div key={le}><p className="font-serif text-3xl">{t(a, e)}</p><p className="text-xs text-ink/60">{t(la, le)}</p></div>)}
+              {[['+١٠', '+10', 'نكهة', 'Fillings'], ['٤.٩', '4.9', 'تقييم العملاء', 'Rating'], [Number(SITE.customers?.total || 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US'), Number(SITE.customers?.total || 0).toLocaleString('en-US'), 'عميل', 'Customers']].map(([a, e, la, le]) => <div key={le}><p className="font-serif text-3xl">{t(a, e)}</p><p className="text-xs text-ink/60">{t(la, le)}</p></div>)}
             </div>
           </div>
           <div className="relative order-1 lg:order-2">
@@ -65,7 +65,7 @@ export default function Home() {
           <Reveal><Img src={IMG.bar} alt="MODA PURE" className="w-full aspect-square rounded-full border-8 border-gold/20 shadow-2xl" /></Reveal>
           <Reveal delay={150}>
             <p className="eyebrow mb-3">{t('خط جديد', 'New Line')}</p>
-            <h2 className="font-serif text-5xl md:text-6xl">MODA <span className="italic text-gold">PURE</span></h2>
+            <h2 className="font-serif text-5xl md:text-6xl">MODA PURE</h2>
             <p className="mt-6 text-cream/75 leading-relaxed text-lg">{t('شوكولاتة نقية كما يجب أن تكون: مكونات طبيعية ١٠٠٪، بدون زيوت مهدرجة، بدون مواد حافظة. فقط كاكاو حقيقي وحب حقيقي.', 'Chocolate as it should be: 100% natural ingredients, no hydrogenated oils, no preservatives. Just real cocoa and real love.')}</p>
             <ul className="grid grid-cols-2 gap-4 mt-8 text-sm">
               {[['🌿', 'طبيعي ١٠٠٪', '100% Natural'], ['🚫', 'بدون زيوت مهدرجة', 'No Hydrogenated Oils'], ['🍫', 'كاكاو ٧٠٪', '70% Real Cocoa'], ['✋', 'مصنوع يدوياً', 'Handcrafted']].map(([i, a, e]) => <li key={e} className="flex items-center gap-3 border border-gold/20 rounded-2xl p-3"><span className="text-xl">{i}</span>{t(a, e)}</li>)}
@@ -107,7 +107,7 @@ export default function Home() {
         {/* Mock feed — swap INSTAGRAM in data.js for Instagram Graph API / Behold.so response */}
         <div className="grid grid-cols-3 md:grid-cols-6">
           {INSTAGRAM.map((p) => (
-            <a key={p.id} href={SITE.social.instagram || undefined} target="_blank" rel="noreferrer" className="relative group aspect-square overflow-hidden"><Img src={p.img} alt={t(p.caption)} className="w-full h-full group-hover:scale-110 transition duration-700" /><span className="absolute inset-0 bg-choco/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-cream text-xs gap-1 p-2 text-center"><b className="text-base">♥ {p.likes}</b><span className="line-clamp-2">{t(p.caption)}</span></span></a>
+            <a key={p.id} href={SITE.social.instagram || undefined} target="_blank" rel="noreferrer" className="relative group aspect-square overflow-hidden"><Img src={p.img} alt={t(p.caption)} className="w-full h-full group-hover:opacity-90 transition-opacity duration-700" /><span className="absolute inset-0 bg-choco/70 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-cream text-xs gap-1 p-2 text-center"><b className="text-base">♥ {p.likes}</b><span className="line-clamp-2">{t(p.caption)}</span></span></a>
           ))}
         </div>
         {SITE.social.instagram && <div className="text-center mt-8"><a href={SITE.social.instagram} target="_blank" rel="noreferrer" className="btn-outline">{t('تابعونا على إنستجرام', 'Follow us on Instagram')}</a></div>}
@@ -134,7 +134,7 @@ function ReviewsCarousel() {
       </div>
       <button onClick={() => setI((i - 1 + n) % n)} aria-label="previous" className="absolute top-1/2 -translate-y-1/2 -start-3 md:-start-14 w-10 h-10 rounded-full bg-white shadow grid place-items-center text-choco hover:bg-gold transition rtl:rotate-180">‹</button>
       <button onClick={() => setI((i + 1) % n)} aria-label="next" className="absolute top-1/2 -translate-y-1/2 -end-3 md:-end-14 w-10 h-10 rounded-full bg-white shadow grid place-items-center text-choco hover:bg-gold transition rtl:rotate-180">›</button>
-      <div className="flex justify-center gap-2 mt-6">{REVIEWS.map((_, k) => <button key={k} onClick={() => setI(k)} aria-label={`review ${k + 1}`} className={`h-2 rounded-full transition-all ${k === i ? 'w-8 bg-gold' : 'w-2 bg-choco/20'}`} />)}</div>
+      <div className="flex justify-center gap-2 mt-6">{REVIEWS.map((_, k) => <button key={k} onClick={() => setI(k)} aria-label={`review ${k + 1}`} className={`h-2 rounded-full transition ${k === i ? 'w-8 bg-gold' : 'w-2 bg-choco/20'}`} />)}</div>
     </div>
   )
 }

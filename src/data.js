@@ -90,12 +90,12 @@ export const REVIEWS = [
 ]
 
 export const INSTAGRAM = [
-  { id: 'ig1', img: IMG.truffle, likes: 842, caption: A('ترافل الكلاسيك ✨', 'Signature truffles ✨') },
+  { id: 'ig1', img: IMG.truffle, likes: 842, caption: A('ترافل الكلاسيك', 'Signature truffles') },
   { id: 'ig2', img: IMG.bonbon, likes: 615, caption: A('برالين بالبندق', 'Hazelnut praline') },
   { id: 'ig3', img: IMG.box, likes: 1204, caption: A('علبة هدية لأحلى مناسبة', 'Gift box for your special day') },
-  { id: 'ig4', img: IMG.dates, likes: 977, caption: A('تمر رمضان 🌙', 'Ramadan dates 🌙') },
+  { id: 'ig4', img: IMG.dates, likes: 977, caption: A('تمر رمضان', 'Ramadan dates') },
   { id: 'ig5', img: IMG.white, likes: 533, caption: A('لؤلؤة بيضاء بالتوت', 'White pearl raspberry') },
-  { id: 'ig6', img: IMG.nuts, likes: 701, caption: A('MODA PURE 🌿', 'MODA PURE 🌿') },
+  { id: 'ig6', img: IMG.nuts, likes: 701, caption: A('MODA PURE', 'MODA PURE') },
 ]
 
 export const POSTS = [

@@ -40,7 +40,7 @@ function Products() {
   const quick = async (p, patch) => { const r = await aapi('/products/' + p.id, { method: 'PUT', body: patch }); setData({ ...data, items: data.items.map((x) => (x.id === p.id ? r.item : x)) }) }
   return <>
     <PageTitle title={t('المنتجات', 'Products')} sub={t(`${data.items.length} منتج`, `${data.items.length} products`)} actions={<Btn onClick={() => setEdit('new')}>＋ {t('منتج جديد', 'New product')}</Btn>} />
-    <Card className="p-3 mb-3 flex flex-wrap gap-2"><Input className="flex-1 min-w-[200px]" placeholder={t('بحث…', 'Search…')} value={q} onChange={(e) => setQ(e.target.value)} /><Select className="w-auto" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">{t('كل الأقسام', 'All categories')}</option>{data.categories.map((c) => <option key={c.id} value={c.id}>{t(c)}</option>)}</Select></Card>
+    <Card className="p-3 mb-3 flex flex-wrap gap-2"><Input className="flex-1 min-w-[200px]" aria-label={t('بحث', 'Search')} placeholder={t('بحث…', 'Search…')} value={q} onChange={(e) => setQ(e.target.value)} /><Select className="w-auto" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">{t('كل الأقسام', 'All categories')}</option>{data.categories.map((c) => <option key={c.id} value={c.id}>{t(c)}</option>)}</Select></Card>
     <Card>{!list.length ? <Empty>{t('لا منتجات', 'No products')}</Empty> : <Table head={['', t('المنتج', 'Product'), t('السعر', 'Price'), t('المخزون', 'Stock'), t('ظاهر', 'Visible'), t('مميز', 'Featured'), '']}>
       {list.map((p) => <tr key={p.id} className={`hover:bg-cream/60 ${p.visible === false ? 'opacity-60' : ''}`}>
         <Td><img src={p.images?.[0] || p.img} alt="" className="w-12 h-12 rounded-xl object-cover bg-cream" /></Td>

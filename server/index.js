@@ -18,7 +18,6 @@ import { computeTotals, validateCoupon, areaById, COUPONS } from '../src/lib/pri
 import { PRODUCTS } from '../src/data.js'
 import { validateGiftBox } from '../src/lib/giftbox.js'
 import { getBundles } from '../src/lib/content.js'
-import { createPayment, verifyHmac, PAYMOB_MODE } from './paymob.js'
 
 // Startup: load DB (Supabase or files), seed an empty store, hydrate catalog, ensure first admin.
 let booted = null
@@ -43,7 +42,7 @@ async function markPaid(order, txnId) {
 }
 
 const routes = {
-  'GET /api/health': () => [200, { ok: true, paymob: PAYMOB_MODE }],
+  'GET /api/health': () => [200, { ok: true }],
 
   'POST /api/quote': async (req) => {          // live totals for cart / checkout
     const b = await body(req)
@@ -71,15 +70,9 @@ const routes = {
     if (c.email && !/^\S+@\S+\.\S+$/.test(c.email)) errors.email = 'invalid'
     if (!areaById(a.areaId)) errors.areaId = 'cairo_only'
     if (!a.street || a.street.trim().length < 5) errors.street = 'required'
-    if (!['cod', 'card', 'wallet', 'instapay'].includes(b.paymentMethod)) errors.paymentMethod = 'invalid'
-    if (b.paymentMethod === 'wallet' && c.walletPhone && !PHONE.test(c.walletPhone)) errors.walletPhone = 'invalid'
-    // InstaPay: a manual bank transfer — the customer uploads the receipt so the shop can verify it.
-    const proof = typeof b.paymentProof === 'string' ? b.paymentProof.trim() : ''
-    const ref = typeof b.paymentRef === 'string' ? b.paymentRef.trim().slice(0, 60) : ''
-    if (b.paymentMethod === 'instapay') {
-      if (!proof) errors.paymentProof = 'required'
-      else if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(proof) || proof.length > 900000) errors.paymentProof = 'invalid'
-    }
+    // No online payment: the customer pays cash on delivery or by InstaPay transfer, and the
+    // receipt photo is sent to the shop on WhatsApp after the order is submitted.
+    if (!['cod', 'instapay'].includes(b.paymentMethod)) errors.paymentMethod = 'invalid'
     if (Object.keys(errors).length) return [422, { error: 'validation', fields: errors }]
 
     b.items = (b.items || []).map((i) => i.id === 'custom-box' ? { ...i, custom: validateGiftBox(i.custom).box || i.custom } : i)
@@ -94,70 +87,21 @@ const routes = {
       id: 'MS-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 90 + 10),
       createdAt: now, status: b.paymentMethod === 'cod' ? 'new' : 'pending_payment',
       timeline: [{ status: b.paymentMethod === 'cod' ? 'new' : 'pending_payment', at: now }],
-      customer: { name: c.name.trim(), phone: c.phone, email: c.email || '', walletPhone: c.walletPhone || '', notifyEmail: c.notifyEmail !== false },
+      customer: { name: c.name.trim(), phone: c.phone, email: c.email || '', notifyEmail: c.notifyEmail !== false },
       userId: su?.id || null, guest: !su, accessKey: crypto.randomBytes(12).toString('base64url'),
       address: { city: 'Cairo', areaId: a.areaId, areaName: areaById(a.areaId).en, street: a.street.trim(), landmark: a.landmark || '', notes: a.notes || '' },
       deliveryDate: b.deliveryDate || null, giftNote: b.giftNote || '',
       items: b.items, totals, couponIgnored: !!b.coupon && !totals.coupon,
       payment: b.paymentMethod === 'instapay'
-        ? { method: 'instapay', status: 'pending', provider: 'manual', mode: 'manual', proof, ref: ref || null }
-        : { method: b.paymentMethod, status: b.paymentMethod === 'cod' ? 'cod_due' : 'pending', provider: b.paymentMethod === 'cod' ? null : 'paymob', mode: PAYMOB_MODE },
+        ? { method: 'instapay', status: 'pending', provider: 'manual' }   // the shop confirms the transfer after checking WhatsApp
+        : { method: 'cod', status: 'cod_due', provider: null },
     }
     save(order); adjustStock(totals.lines, -1)
     if (totals.coupon) { const c = db.find('coupons', (x) => x.code === totals.coupon); if (c) { db.upsert('coupons', { ...c, used: (c.used || 0) + 1 }); hydrate() } }
-    if (order.payment.method === 'cod') { notify('order_confirmed', order); return [201, { order: publicOrder(order), key: order.accessKey, next: `/order/${order.id}?key=${order.accessKey}` }] }
-    // InstaPay: no gateway. The order waits in pending_payment until the shop verifies the receipt in /admin → Orders.
-    if (order.payment.method === 'instapay') { notify('order_confirmed', order); return [201, { order: publicOrder(order), key: order.accessKey, next: `/order/${order.id}?key=${order.accessKey}` }] }
-    try {
-      const p = await createPayment(order, order.payment.method)
-      order.payment.paymobOrderId = p.paymobOrderId; save(order)
-      return [201, { order: publicOrder(order), key: order.accessKey, redirectUrl: p.redirectUrl.startsWith('/#') ? p.redirectUrl + `&key=${order.accessKey}` : p.redirectUrl }]
-    } catch (e) {
-      console.error(e); order.payment.status = 'error'; save(order)
-      return [502, { error: 'payment_init_failed', message: e.message, orderId: order.id, key: order.accessKey }]
-    }
-  },
-
-  // Paymob server-to-server "Transaction processed" callback
-  'POST /api/payments/paymob/webhook': async (req, url) => {
-    const b = await body(req); const obj = b.obj || {}
-    if (!verifyHmac(obj, url.searchParams.get('hmac'))) return [401, { error: 'bad_hmac' }]
-    const order = find(obj.order?.merchant_order_id) || read().find((o) => String(o.payment.paymobOrderId) === String(obj.order?.id))
-    if (!order) return [404, { error: 'order_not_found' }]
-    if (obj.success && !obj.pending) await markPaid(order, obj.id)
-    else if (!obj.pending) { order.payment.status = 'failed'; save(order); notify('payment_failed', order) }
-    return [200, { received: true }]
-  },
-
-  // Paymob browser redirect ("Transaction response callback") → back to SPA
-  'GET /api/payments/paymob/return': async (req, url) => {
-    const q = Object.fromEntries(url.searchParams)
-    const ok = verifyHmac(q, q.hmac, true)
-    const order = find(q.merchant_order_id) || read().find((o) => String(o.payment.paymobOrderId) === q.order)
-    if (!order) return [302, null, { Location: '/#/' }]
-    if (ok && q.success === 'true' && q.pending !== 'true') await markPaid(order, q.id)
-    else if (ok) { order.payment.status = 'failed'; save(order) }
-    return [302, null, { Location: `/#/order/${order.id}?key=${order.accessKey}` }]
-  },
-
-  // Sandbox mock: simulates Paymob outcome (only when no PAYMOB_API_KEY)
-  'POST /api/payments/mock/complete': async (req) => {
-    if (PAYMOB_MODE !== 'mock') return [403, { error: 'mock_disabled' }]
-    const b = await body(req); const order = find(b.orderId)
-    if (!order || order.accessKey !== b.key) return [404, { error: 'order_not_found' }]
-    if (b.outcome === 'success') await markPaid(order, 'mock_txn_' + Date.now())
-    else { order.payment.status = 'failed'; save(order); notify('payment_failed', order) }
-    return [200, { order: publicOrder(order) }]
-  },
-
-  // Retry payment for a failed/pending order
-  'POST /api/orders/:id/retry': async (req, url, id, { session }) => {
-    const order = find(id); if (!order || !canSee(order, url, session)) return [404, { error: 'not_found' }]
-    if (order.payment.status === 'paid') return [409, { error: 'already_paid' }]
-    const b = await body(req); const method = b.method || order.payment.method
-    if (method === 'cod') { Object.assign(order.payment, { method: 'cod', status: 'cod_due', provider: null }); order.status = 'new'; order.timeline.push({ status: 'new', at: new Date().toISOString() }); save(order); notify('order_confirmed', order); return [200, { next: `/order/${id}?key=${order.accessKey}` }] }
-    const p = await createPayment(order, method); Object.assign(order.payment, { method, status: 'pending', paymobOrderId: p.paymobOrderId }); save(order)
-    return [200, { redirectUrl: p.redirectUrl.startsWith('/#') ? p.redirectUrl + `&key=${order.accessKey}` : p.redirectUrl }]
+    // Both routes are offline: the browser opens WhatsApp with the order details, and an InstaPay
+    // receipt is attached in that chat. Nothing here can mark an order paid.
+    notify('order_confirmed', order)
+    return [201, { order: publicOrder(order), key: order.accessKey, next: `/order/${order.id}?key=${order.accessKey}` }]
   },
 
   'GET /api/orders/:id': (req, url, id, { session }) => { const o = find(id); if (!o) return [404, { error: 'not_found' }]; return [200, { order: canSee(o, url, session) ? publicOrder(o) : trackingView(o) }] },
@@ -223,5 +167,5 @@ export async function handle(req, res) {
 
 if (!process.env.VERCEL) http.createServer(handle).listen(process.env.PORT || 8787, '0.0.0.0', async () => {
   await boot().catch((e) => console.error('startup failed:', e.message))
-  console.log(`API on :${process.env.PORT || 8787} · Paymob mode: ${PAYMOB_MODE} · DB: ${db.remote ? 'Supabase' : 'local JSON files'}`)
+  console.log(`API on :${process.env.PORT || 8787} · DB: ${db.remote ? 'Supabase' : 'local JSON files'} · orders go to WhatsApp`)
 })

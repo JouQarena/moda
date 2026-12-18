@@ -13,7 +13,7 @@ const Settings = lazy(() => import('./Settings'))
 const NAV = [
   ['', 'لوحة التحكم', 'Dashboard', '◧', ['admin']], ['orders', 'الطلبات', 'Orders', '🧾', ['admin', 'staff']], ['products', 'المنتجات', 'Products', '🍫', ['admin']],
   ['giftbox', 'علب الهدايا', 'Gift box', '🎁', ['admin']], ['coupons', 'الكوبونات', 'Coupons', '🏷️', ['admin']], ['shipping', 'الشحن', 'Shipping', '🚚', ['admin']],
-  ['offers', 'العروض والباقات', 'Offers & bundles', '✨', ['admin']], ['reviews', 'التقييمات', 'Reviews', '★', ['admin']], ['customers', 'العملاء', 'Customers', '👥', ['admin']],
+  ['offers', 'العروض والباقات', 'Offers & bundles', '◈', ['admin']], ['reviews', 'التقييمات', 'Reviews', '★', ['admin']], ['customers', 'العملاء', 'Customers', '👥', ['admin']],
   ['blog', 'المدونة', 'Blog', '✎', ['admin']], ['admins', 'المستخدمون', 'Admin users', '🔐', ['admin']], ['settings', 'الإعدادات', 'Settings', '⚙', ['admin']], ['audit', 'سجل التدقيق', 'Audit log', '📜', ['admin']],
 ]
 
@@ -37,7 +37,7 @@ export default function AdminApp() {
   const logout = async () => { await signOut(); nav('/') }
   const items = NAV.filter((n) => n[4].includes(me.role)); const isAdmin = me.role === 'admin'
   const sidebar = <nav className="flex flex-col h-full">
-    <div className="px-5 py-5 flex items-center gap-3 border-b border-cream/10"><Logo height={40} link={false} /><div><p className="font-serif text-cream leading-none">Moda Sweets</p><p className="text-[10px] tracking-[.25em] text-gold mt-1">ADMIN</p></div></div>
+    <div className="px-5 py-5 flex items-center gap-3 border-b border-cream/10"><Logo height={40} link={false} /><div><p className="font-serif text-cream leading-none">Moda Sweets</p><p className="text-[10px] text-gold mt-1">ADMIN</p></div></div>
     <div className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">{items.map(([p, a, e, ic]) => <NavLink key={p} end={p === ''} to={'/admin' + (p ? '/' + p : '')} onClick={() => setMenu(false)} className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${isActive ? 'bg-gold text-choco font-semibold' : 'text-cream/75 hover:bg-cream/5 hover:text-cream'}`}><span className="w-5 text-center">{ic}</span>{t(a, e)}</NavLink>)}</div>
     <div className="p-4 border-t border-cream/10 text-cream/80 text-xs space-y-2"><p className="truncate"><b className="text-cream">{me.name}</b> · <span className="text-gold">{me.role === 'admin' ? t('مدير', 'Admin') : t('موظف', 'Staff')}</span></p><p className="truncate text-cream/50" dir="ltr">{me.email}</p>
       <div className="flex flex-wrap gap-x-3 gap-y-1"><Link to="/account/profile" className="hover:text-gold">{t('حسابي', 'My account')}</Link><button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="hover:text-gold">{lang === 'ar' ? 'EN' : 'ع'}</button><Link to="/" className="hover:text-gold">{t('المتجر', 'Store')} ↗</Link><button onClick={logout} className="hover:text-gold">{t('خروج', 'Sign out')}</button></div></div>
@@ -45,7 +45,7 @@ export default function AdminApp() {
   return <AdminCtx.Provider value={{ me, isAdmin }}>
     <div className="min-h-screen bg-cream text-ink font-sans">
       <aside className="hidden lg:block fixed inset-y-0 start-0 w-64 bg-choco print:hidden">{sidebar}</aside>
-      {menu && <div className="lg:hidden fixed inset-0 z-40 print:hidden"><div className="absolute inset-0 bg-choco/50" onClick={() => setMenu(false)} /><aside className="absolute inset-y-0 start-0 w-72 bg-choco animate-fadeUp">{sidebar}</aside></div>}
+      {menu && <div className="lg:hidden fixed inset-0 z-40 print:hidden"><div className="absolute inset-0 bg-choco/50" onClick={() => setMenu(false)} aria-hidden="true" /><aside className="absolute inset-y-0 start-0 w-72 bg-choco animate-fadeUp">{sidebar}</aside></div>}
       <header className="lg:hidden sticky top-0 z-30 bg-choco text-cream flex items-center justify-between px-4 h-14 print:hidden"><button onClick={() => setMenu(true)} className="text-2xl w-10" aria-label="menu">☰</button><span className="font-serif">Moda <span className="text-gold">Admin</span></span><span className="w-10" /></header>
       <main className="lg:ps-64 print:ps-0"><div className="max-w-7xl mx-auto p-4 md:p-8 print:p-0">
         <Suspense fallback={<Spinner />}><Routes>

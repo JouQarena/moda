@@ -26,10 +26,10 @@ export default function Shop() {
         <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between mb-8">
           <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
             {CATEGORIES.map((c) => <button key={c.id} onClick={() => set('cat', c.id === 'all' ? '' : c.id)} className={`shrink-0 px-5 py-2 rounded-full text-sm border transition ${cat === c.id ? 'bg-choco text-cream border-choco' : 'border-choco/20 text-choco hover:border-gold'}`}>{t(c)}</button>)}
-            <button onClick={() => set('pure', pure ? '' : '1')} className={`shrink-0 px-5 py-2 rounded-full text-sm border transition ${pure ? 'bg-gold text-choco border-gold' : 'border-gold text-gold'}`}>🌿 MODA PURE</button>
+            <button onClick={() => set('pure', pure ? '' : '1')} className={`shrink-0 px-5 py-2 rounded-full text-sm border transition ${pure ? 'bg-gold text-choco border-gold' : 'border-gold text-gold'}`}>MODA PURE</button>
           </div>
           <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث…', 'Search…')} className="input !py-2 !rounded-full md:w-48" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('ابحث', 'Search')} placeholder={t('ابحث…', 'Search…')} className="input !py-2 !rounded-full md:w-48" />
             <select value={sort} onChange={(e) => setSort(e.target.value)} className="input !py-2 !rounded-full !w-auto">
               <option value="featured">{t('المميز', 'Featured')}</option><option value="low">{t('السعر: الأقل', 'Price: Low')}</option><option value="high">{t('السعر: الأعلى', 'Price: High')}</option><option value="rating">{t('الأعلى تقييماً', 'Top Rated')}</option>
             </select>

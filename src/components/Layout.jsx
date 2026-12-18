@@ -19,17 +19,17 @@ function Header() {
   const loc = useLocation()
   useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [loc.pathname])
   useEffect(() => { const f = () => setScrolled(window.scrollY > 20); window.addEventListener('scroll', f); return () => window.removeEventListener('scroll', f) }, [])
-  const icon = 'w-10 h-10 grid place-items-center rounded-full hover:bg-choco/5 transition relative text-choco'
+  const icon = 'w-10 h-10 grid place-items-center rounded-full hover:text-gold transition relative text-choco'
   return (
     <>
-      <div className="bg-choco text-caramel text-xs text-center py-2 px-4">{t(`🚚 توصيل مجاني للطلبات فوق ${FREE_SHIP} ج.م — التوصيل داخل القاهرة فقط`, `🚚 Free delivery over ${FREE_SHIP} EGP — delivering within Cairo only`)}</div>
-      <header className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? 'bg-cream/95 backdrop-blur shadow-sm' : 'bg-cream'}`}>
+      <div className="bg-choco text-caramel text-xs text-center py-2 px-4">{t(`توصيل مجاني للطلبات فوق ${FREE_SHIP} ج.م، التوصيل داخل القاهرة فقط`, `Free delivery over ${FREE_SHIP} EGP, delivering within Cairo only`)}</div>
+      <header className={`sticky top-0 z-40 transition-colors duration-300 ${scrolled ? 'bg-cream/95 backdrop-blur shadow-sm' : 'bg-cream'}`}>
         <div className="container-x grid grid-cols-3 items-center h-20 md:h-24">
           <div className="flex items-center gap-1">
             <button className={`${icon} lg:hidden`} onClick={() => setOpen(true)} aria-label="menu"><svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
             <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} className="text-xs font-semibold border border-choco/20 rounded-full px-3 py-1.5 hover:border-gold hover:text-gold transition text-choco">{lang === 'ar' ? 'EN' : 'عربي'}</button>
           </div>
-          <div className="justify-self-center"><Logo height={scrolled ? 56 : 72} priority className="transition-all duration-300" /></div>
+          <div className="justify-self-center"><Logo height={scrolled ? 56 : 72} priority className="transition-opacity duration-300" /></div>
           <div className="flex items-center justify-self-end">
             {isTeam(user) && <Link to="/admin" className="hidden sm:inline-flex items-center gap-1 me-1 text-[11px] font-semibold bg-choco text-gold rounded-full px-3 py-1.5 hover:bg-gold hover:text-choco transition">⚙ {t('لوحة الإدارة', 'Admin Dashboard')}</Link>}
             {user ? <Link to="/account" className={`${icon} hidden sm:grid`} aria-label="account"><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></Link>
@@ -39,12 +39,12 @@ function Header() {
           </div>
         </div>
         <nav className="hidden lg:flex justify-center gap-9 text-sm border-t border-choco/10 py-3" aria-label="main">
-          {NAV.map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `relative py-1 transition hover:text-gold after:absolute after:-bottom-0.5 after:start-0 after:h-px after:bg-gold after:transition-all ${isActive ? 'text-gold after:w-full' : 'text-choco after:w-0 hover:after:w-full'}`}>{t(ar, en)}</NavLink>)}
+          {NAV.map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `relative py-1 transition hover:text-gold after:absolute after:-bottom-0.5 after:start-0 after:h-px after:bg-gold after:transition ${isActive ? 'text-gold after:w-full' : 'text-choco after:w-0 hover:after:w-full'}`}>{t(ar, en)}</NavLink>)}
         </nav>
       </header>
       <AuthModal />
       <div className={`fixed inset-0 z-50 lg:hidden transition ${open ? 'visible' : 'invisible'}`}>
-        <div className={`absolute inset-0 bg-choco/50 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} />
+        <div className={`absolute inset-0 bg-choco/50 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOpen(false)} aria-hidden="true" />
         <aside className={`absolute top-0 bottom-0 start-0 w-80 max-w-[85%] bg-cream p-6 transition-transform duration-500 ${open ? 'translate-x-0' : lang === 'ar' ? 'translate-x-full' : '-translate-x-full'}`}>
           <div className="flex justify-between items-center mb-8"><Logo height={56} /><button onClick={() => setOpen(false)} className="text-2xl text-choco">×</button></div>
           {[...NAV, ...(user ? [['/account', 'حسابي', 'My Account']] : []), ...(isTeam(user) ? [['/admin', 'لوحة الإدارة', 'Admin Dashboard']] : []), ['/track', 'تتبع الطلب', 'Track Order']].map(([to, ar, en]) => <NavLink key={to} to={to} end className={({ isActive }) => `block py-3 border-b border-choco/10 font-serif text-lg ${isActive ? 'text-gold' : 'text-choco'}`}>{t(ar, en)}</NavLink>)}
@@ -60,12 +60,12 @@ function CartDrawer() {
   const left = quote.remainingForFree ?? Math.max(0, FREE_SHIP - subtotal)
   return (
     <div className={`fixed inset-0 z-50 transition ${cartOpen ? 'visible' : 'invisible'}`}>
-      <div className={`absolute inset-0 bg-choco/50 transition-opacity duration-500 ${cartOpen ? 'opacity-100' : 'opacity-0'}`} onClick={() => setCartOpen(false)} />
+      <div className={`absolute inset-0 bg-choco/50 transition-opacity duration-500 ${cartOpen ? 'opacity-100' : 'opacity-0'}`} onClick={() => setCartOpen(false)} aria-hidden="true" />
       <aside className={`absolute top-0 bottom-0 end-0 w-[420px] max-w-full bg-cream flex flex-col transition-transform duration-500 ${cartOpen ? 'translate-x-0' : lang === 'ar' ? '-translate-x-full' : 'translate-x-full'}`}>
         <div className="flex justify-between items-center p-5 border-b border-choco/10"><h3 className="font-serif text-2xl text-choco">{t('سلة التسوق', 'Your Cart')}</h3><button onClick={() => setCartOpen(false)} className="text-3xl text-choco leading-none">×</button></div>
         <div className="px-5 py-3 bg-white/60">
-          <p className="text-xs text-choco mb-2">{left > 0 ? t(`أضف ${left} ج.م للحصول على توصيل مجاني`, `Add ${left} EGP for free delivery`) : t('🎉 حصلت على توصيل مجاني!', '🎉 You unlocked free delivery!')}</p>
-          <div className="h-1.5 bg-choco/10 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-caramel to-gold transition-all duration-700" style={{ width: Math.min(100, (FREE_SHIP - left) / FREE_SHIP * 100) + '%' }} /></div>
+          <p className="text-xs text-choco mb-2">{left > 0 ? t(`أضف ${left} ج.م للحصول على توصيل مجاني`, `Add ${left} EGP for free delivery`) : t('حصلت على توصيل مجاني!', 'You unlocked free delivery!')}</p>
+          <div className="h-1.5 bg-choco/10 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-caramel to-gold" style={{ width: Math.min(100, (FREE_SHIP - left) / FREE_SHIP * 100) + '%' }} /></div>
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {cart.length === 0 && <div className="text-center py-16 text-ink/50"><div className="text-5xl mb-3">🍫</div>{t('سلتك فارغة', 'Your cart is empty')}</div>}
@@ -115,13 +115,14 @@ function Footer() {
         {col(t('معلومات', 'Info'), [['/about', 'قصتنا', 'Our Story'], ['/policy/returns', 'سياسة الاسترجاع', 'Return Policy'], ['/policy/terms', 'شروط الاستخدام', 'Terms of Use'], ['/policy/privacy', 'سياسة الخصوصية', 'Privacy Policy']])}
         <div><h4 className="font-serif text-lg text-gold mb-4">{t('النشرة البريدية', 'Newsletter')}</h4><p className="text-sm text-cream/70 mb-3">{t('خصم ١٠٪ على أول طلب', '10% off your first order')}</p>
           {ok ? <p className="text-caramel text-sm">{t('شكراً! كودك: MODA10', 'Thank you! Your code: MODA10')}</p> :
-          <form onSubmit={(e) => { e.preventDefault(); mail && setOk(true) }} className="flex bg-cream/10 rounded-full p-1"><input type="email" required value={mail} onChange={(e) => setMail(e.target.value)} placeholder={t('بريدك الإلكتروني', 'Your email')} className="bg-transparent flex-1 px-4 text-sm outline-none placeholder:text-cream/40 min-w-0" /><button className="bg-gold text-choco rounded-full px-4 py-2 text-sm font-semibold">{t('اشترك', 'Join')}</button></form>}
-          <div className="flex gap-2 mt-5 text-[10px] text-cream/60">{['VISA', 'Mastercard', 'Vodafone Cash', 'InstaPay', 'COD'].map((x) => <span key={x} className="border border-cream/20 rounded px-1.5 py-1">{x}</span>)}</div>
+          <form onSubmit={(e) => { e.preventDefault(); mail && setOk(true) }} className="flex bg-cream/10 rounded-full p-1"><input type="email" required value={mail} onChange={(e) => setMail(e.target.value)} placeholder={t('بريدك الإلكتروني', 'Your email')} aria-label={t('بريدك الإلكتروني', 'Your email')} className="bg-transparent flex-1 px-4 text-sm rounded-full focus-visible:ring-2 focus-visible:ring-gold/60 placeholder:text-cream/40 min-w-0" /><button className="bg-gold text-choco rounded-full px-4 py-2 text-sm font-semibold">{t('اشترك', 'Join')}</button></form>}
         </div>
       </div>
       <div className="border-t border-cream/10 py-5 text-center text-xs text-cream/50">© 2026 Moda Sweets · {t('صُنع بحب في القاهرة', 'Handmade with love in Cairo')}
         {/* Developer credit — gold (#C9A86A) on chocolate (#3E2723) ≈ 6:1 contrast; number isolated LTR so it never flips in RTL */}
         <p className="mt-1.5 text-[11px] text-gold">{tr(lang, 'footer.credit')} · <a href={`tel:${tr(lang, 'footer.creditTel')}`} dir="ltr" className="inline-block [unicode-bidi:isolate] hover:underline underline-offset-2">{tr(lang, 'footer.creditPhone')}</a></p>
+        {/* Second contact line: Youssef's own number, published here with his consent. Footer only. */}
+        <p className="mt-1 text-[11px] text-gold">{t('للتواصل', 'Contact')}: <a href="tel:+201132694653" dir="ltr" className="inline-block [unicode-bidi:isolate] hover:underline underline-offset-2">01132694653</a></p>
       </div>
     </footer>
   )
@@ -134,13 +135,12 @@ export default function Layout({ children }) {
       <Header /><CartDrawer />
       <main className="flex-1">{children}</main>
       <Footer />
-      {SITE.whatsapp && <a href={waLink('مرحباً مودا شوكليت، أود الطلب 🍫')} target="_blank" rel="noreferrer" aria-label="WhatsApp"
-        className="fixed bottom-5 end-5 z-40 w-14 h-14 rounded-full bg-[#25D366] grid place-items-center shadow-xl hover:scale-110 transition group">
-        <span className="absolute inset-0 rounded-full bg-[#25D366] animate-ping opacity-30" />
+      {SITE.whatsapp && <a href={waLink('مرحباً مودا شوكليت، أود الطلب')} target="_blank" rel="noreferrer" aria-label="WhatsApp"
+        className="fixed bottom-5 end-5 z-40 w-14 h-14 rounded-full bg-[#25D366] grid place-items-center shadow-xl hover:opacity-90 transition group">
         <svg viewBox="0 0 32 32" className="w-7 h-7 fill-white relative"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.200 1.200 0 0 0-.9.4 3.700 3.700 0 0 0-1.100 2.700c0 1.600 1.200 3.100 1.300 3.300.2.200 2.300 3.500 5.500 4.900 2.100.9 2.900 1 3.900.8.600-.1 1.900-.8 2.200-1.500.3-.7.3-1.400.2-1.500-.1-.2-.3-.3-.6-.4z"/></svg>
         <span className="absolute end-16 bg-white text-choco text-xs px-3 py-1.5 rounded-full shadow whitespace-nowrap opacity-0 group-hover:opacity-100 transition">{t('اطلب عبر واتساب', 'Order on WhatsApp')}</span>
       </a>}
-      <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-choco text-cream px-6 py-3 rounded-full shadow-2xl text-sm transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>{toast}</div>
+      <div className={`fixed bottom-24 inset-x-0 mx-auto w-fit max-w-[92%] z-50 bg-choco text-cream px-6 py-3 rounded-full shadow-2xl text-sm transition duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>{toast}</div>
     </div>
   )
 }

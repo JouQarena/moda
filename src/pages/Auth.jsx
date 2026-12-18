@@ -38,7 +38,7 @@ export function AuthCard({ next = null, onDone, onCancel }) {
 
   return (<div>
     <img src={BRAND.mark.src} width="52" height="58" alt={BRAND.alt} className="mx-auto" />
-    <h2 className="font-serif text-2xl text-choco text-center mt-2">{mode === 'register' ? t('إنشاء حساب', 'Create account') : t('أهلاً بعودتك', 'Welcome back')}</h2>
+    <h2 className="font-serif text-2xl text-choco text-center mt-2">{mode === 'register' ? t('إنشاء حساب', 'Create account') : t('تسجيل الدخول', 'Sign in')}</h2>
     <p className="text-center text-sm text-ink/50 mt-1 mb-5">{t('تابع طلباتك، احفظ عناوينك ومفضلتك', 'Track orders, save addresses & wishlist')}</p>
     {next === '/admin' && <p className="text-xs bg-gold/10 text-choco rounded-xl px-3 py-2 mb-4">{t('سجّل الدخول بحساب الإدارة لفتح اللوحة.', 'Sign in with a staff or admin account to open the dashboard.')}</p>}
 
@@ -53,7 +53,7 @@ export function AuthCard({ next = null, onDone, onCancel }) {
       <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErr(''); setFields({}) }} className="w-full text-sm text-gold">{mode === 'login' ? t('ليس لديك حساب؟ أنشئ حساباً', 'No account? Register') : t('لديك حساب؟ سجل الدخول', 'Have an account? Sign in')}</button>
     </form>
 
-    {onCancel && <button type="button" onClick={onCancel} className="block w-full text-center text-xs text-ink/50 mt-4 hover:text-gold">{t('متابعة التسوق ←', 'Continue shopping →')}</button>}
+    {onCancel && <button type="button" onClick={onCancel} className="block w-full text-center text-xs text-ink/50 mt-4 hover:text-gold">{t('متابعة التسوق', 'Continue shopping')}</button>}
   </div>)
 }
 
@@ -83,7 +83,7 @@ export function Forgot() {
   return <Shell title={t('نسيت كلمة المرور', 'Forgot password')} sub={t('اكتب البريد المسجل في حسابك وسنرسل لك رابطاً لتعيين كلمة مرور جديدة', 'Enter the email saved on your account and we’ll send you a reset link')}>
         {state === 'sent' ? <div className="text-center space-y-3"><div className="text-4xl">📩</div><p className="text-sm text-ink/70">{t('إذا كان هذا البريد مسجلاً لدينا، ستصلك رسالة خلال دقائق. تفقد مجلد الرسائل غير المرغوبة أيضاً.', 'If this email is on an account, a message is on its way. Check your spam folder too.')}</p><button onClick={() => openAuth()} className="btn-primary inline-flex">{t('العودة لتسجيل الدخول', 'Back to sign in')}</button></div> :
     <form onSubmit={submit} className="space-y-3">
-      <input className="input" type="email" dir="ltr" required autoComplete="email" placeholder="email@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className="input" type="email" dir="ltr" required autoComplete="email" aria-label={t('البريد الإلكتروني', 'Email address')} placeholder="email@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       {state === 'invalid' && <p className="text-xs text-red-700">{t('بريد غير صحيح', 'Invalid email')}</p>}
       {state === 'limited' && <p className="text-xs text-red-700">{t('محاولات كثيرة، حاول بعد ساعة', 'Too many attempts, try again in an hour')}</p>}
       {state === 'error' && <p className="text-xs text-red-700">{t('تعذر الاتصال بالخادم', 'Could not reach the server')}</p>}
@@ -105,8 +105,8 @@ export function Reset() {
   const M = { weak: ['٨ أحرف على الأقل', 'At least 8 characters'], mismatch: ['كلمتا المرور غير متطابقتين', 'Passwords don’t match'], expired: ['الرابط منتهي أو مستخدم — اطلب رابطاً جديداً', 'This link expired or was used — request a new one'], network: ['تعذر الاتصال بالخادم', 'Could not reach the server'] }
   return <Shell title={t('كلمة مرور جديدة', 'New password')} sub={t('اختر كلمة مرور جديدة لحسابك', 'Choose a new password for your account')}>
     <form onSubmit={submit} className="space-y-3">
-      <input className="input" type="password" autoComplete="new-password" minLength={8} required placeholder={t('كلمة المرور الجديدة', 'New password')} value={pw} onChange={(e) => setPw(e.target.value)} />
-      <input className="input" type="password" autoComplete="new-password" minLength={8} required placeholder={t('أعد كتابتها', 'Repeat it')} value={pw2} onChange={(e) => setPw2(e.target.value)} />
+      <input className="input" type="password" autoComplete="new-password" minLength={8} required aria-label={t('كلمة المرور الجديدة', 'New password')} placeholder={t('كلمة المرور الجديدة', 'New password')} value={pw} onChange={(e) => setPw(e.target.value)} />
+      <input className="input" type="password" autoComplete="new-password" minLength={8} required aria-label={t('أعد كتابتها', 'Repeat it')} placeholder={t('أعد كتابتها', 'Repeat it')} value={pw2} onChange={(e) => setPw2(e.target.value)} />
       {err && <p className="text-xs text-red-700">{t(...M[err])} {err === 'expired' && <Link to="/forgot" className="underline">{t('اطلب رابطاً', 'Request link')}</Link>}</p>}
       <button disabled={busy} className="btn-primary w-full">{busy ? '…' : t('حفظ وتسجيل الدخول', 'Save & sign in')}</button>
     </form>

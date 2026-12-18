@@ -95,18 +95,18 @@ export default function GiftBuilder() {
                     <button key={i} role="gridcell" onClick={() => (f && isA ? clearSlot(i) : setActive(isA ? null : i))}
                       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); place(e.dataTransfer.getData('text'), i) }}
                       aria-label={f ? `${t(f)} — ${t('اضغط مرتين للإزالة', 'tap twice to remove')}` : t('خانة فارغة', 'Empty slot')}
-                      className={`relative aspect-square rounded-xl grid place-items-center transition-all duration-200 ${isA ? 'ring-2 ring-gold bg-gold/15 scale-[.97]' : 'bg-[#2a1a17] hover:bg-[#33211c]'}`}>
+                      className={`relative aspect-square rounded-xl grid place-items-center transition duration-200 ${isA ? 'ring-2 ring-gold bg-gold/15 scale-[.97]' : 'bg-[#2a1a17] hover:bg-[#33211c]'}`}>
                       {f ? <Bonbon f={f} size="82%" className="animate-fadeUp" /> : <span className={`w-[70%] aspect-square rounded-full border border-dashed ${isA ? 'border-gold' : 'border-gold/25'}`} />}
                       {f && isA && <span className="absolute -top-1 -end-1 w-5 h-5 rounded-full bg-cream text-choco text-xs grid place-items-center shadow">×</span>}
                     </button>) })}
                 </div>
                 {/* lid */}
-                <div className={`absolute inset-0 rounded-[28px] origin-top transition-all duration-700 [transform-style:preserve-3d] flex flex-col items-center justify-center text-center z-20 ${lid ? '[transform:rotateX(0deg)] opacity-100' : '[transform:rotateX(-100deg)] opacity-0 pointer-events-none'}`} style={{ background: 'linear-gradient(150deg,#4E342E,#3E2723)' }}>
+                <div className={`absolute inset-0 rounded-[28px] origin-top transition-transform duration-700 [transform-style:preserve-3d] flex flex-col items-center justify-center text-center z-20 ${lid ? '[transform:rotateX(0deg)] opacity-100' : '[transform:rotateX(-100deg)] opacity-0 pointer-events-none'}`} style={{ background: 'linear-gradient(150deg,#4E342E,#3E2723)' }}>
                   <span className="absolute inset-y-0 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-5" style={{ background: ribbonHex }} />
                   <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-5" style={{ background: ribbonHex }} />
                   <div className="relative bg-[#3E2723] border border-gold/50 rounded-2xl px-6 py-5 shadow-xl">
                     <img src="/brand/logo-mark.png" alt="" width="44" height="48" className="mx-auto" />
-                    <p className="font-serif text-gold text-sm tracking-[.3em] mt-1">MODA SWEETS</p>
+                    <p className="font-serif text-gold text-sm mt-1">MODA SWEETS</p>
                     {name ? <p className="font-serif italic text-caramel text-2xl mt-2 max-w-[12rem] break-words">{name}</p> : <p className="text-cream/40 text-xs mt-2">{t('اسمك هنا', 'Your name here')}</p>}
                   </div>
                 </div>
@@ -117,8 +117,8 @@ export default function GiftBuilder() {
               <button onClick={() => setLid(!lid)} className="text-gold underline text-xs">{lid ? t('افتح العلبة', 'Open box') : t('أغلق العلبة لرؤية الاسم', 'Close lid to preview name')}</button>
               <span className="font-serif text-xl text-gold">{egp(box.price, lang)}</span>
             </div>
-            <div className="h-1.5 bg-choco/10 rounded-full mt-2 overflow-hidden"><div className="h-full bg-gradient-to-r from-caramel to-gold transition-all duration-500" style={{ width: `${filled / size * 100}%` }} /></div>
-            {message && <div className="mt-5 bg-white rounded-xl p-5 shadow-md border-t-4 text-center animate-fadeUp" style={{ borderColor: ribbonHex === '#FFF8F0' ? '#C9A86A' : ribbonHex }}><p className="text-[10px] tracking-[.3em] text-gold mb-2">MODA SWEETS</p><p className="font-serif italic text-choco leading-relaxed break-words" dir="auto">“{message}”</p></div>}
+            <div className="h-1.5 bg-choco/10 rounded-full mt-2 overflow-hidden"><div className="h-full bg-gradient-to-r from-caramel to-gold" style={{ width: `${filled / size * 100}%` }} /></div>
+            {message && <div className="mt-5 bg-white rounded-xl p-5 shadow-md border-t-4 text-center animate-fadeUp" style={{ borderColor: ribbonHex === '#FFF8F0' ? '#C9A86A' : ribbonHex }}><p className="text-[10px] text-gold mb-2">MODA SWEETS</p><p className="font-serif italic text-choco leading-relaxed break-words" dir="auto">“{message}”</p></div>}
           </div>
 
           {/* ───────── CONTROLS ───────── */}
@@ -128,7 +128,7 @@ export default function GiftBuilder() {
               <p className="text-sm text-ink/60 mb-6">{t('من ٦ إلى ٢٤ قطعة — السعر يشمل العلبة الفاخرة والشريط والكارت المطبوع.', 'From 6 to 24 pieces — price includes the luxury box, ribbon and printed card.')}</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">{BOX_SIZES.map((b) => (
                 <button key={b.size} onClick={() => resize(b.size)} aria-pressed={size === b.size} className={`relative p-6 rounded-3xl border-2 text-center transition ${size === b.size ? 'border-gold bg-white shadow-lg -translate-y-1' : 'border-choco/10 hover:border-caramel bg-white/50'}`}>
-                  {b.size === 12 && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-choco text-gold text-[10px] px-3 py-0.5 rounded-full whitespace-nowrap">{t('الأكثر طلباً', 'Most popular')}</span>}
+                  {b.size === 12 && <span className="absolute -top-2.5 inset-x-0 mx-auto w-fit bg-choco text-gold text-[10px] px-3 py-0.5 rounded-full whitespace-nowrap">{t('الأكثر طلباً', 'Most popular')}</span>}
                   <div className="grid gap-0.5 w-12 mx-auto mb-3" style={{ gridTemplateColumns: `repeat(${layoutFor(b.size)[0]},1fr)` }}>{Array.from({ length: b.size }).map((_, i) => <span key={i} className="aspect-square rounded-full bg-choco/70" />)}</div>
                   <p className="font-serif text-3xl text-choco">{b.size} <span className="text-sm">{t('قطعة', 'pcs')}</span></p>
                   <p className="text-gold font-semibold mt-1">{egp(b.price, lang)}</p>
@@ -141,13 +141,13 @@ export default function GiftBuilder() {
             {step === 2 && <div className="animate-fadeUp">
               <div className="flex flex-wrap justify-between items-end gap-3 mb-4">
                 <div><h2 className="font-serif text-3xl text-choco">{t('املأ علبتك', 'Fill your box')}</h2><p className="text-sm text-ink/60 mt-1">{active != null ? t(`اختر نكهة للخانة رقم ${active + 1}`, `Choose a flavour for slot ${active + 1}`) : t('اضغط نكهة لإضافتها، أو اختر خانة أولاً. اسحب وأفلت على الكمبيوتر.', 'Tap a flavour to add it, or pick a slot first. Drag & drop on desktop.')}</p></div>
-                <div className="flex gap-3 text-xs"><button onClick={autofill} disabled={full} className="text-gold underline disabled:opacity-40">✨ {t('املأ الباقي عشوائياً', 'Fill rest randomly')}</button><button onClick={balanced} className="text-gold underline">{t('تشكيلة متوازنة', 'Balanced mix')}</button><button onClick={() => { setSlots(Array(size).fill(null)); setActive(0) }} className="text-ink/50 underline">{t('إفراغ', 'Clear')}</button></div>
+                <div className="flex gap-3 text-xs"><button onClick={autofill} disabled={full} className="text-gold underline disabled:opacity-40">{t('املأ الباقي عشوائياً', 'Fill rest randomly')}</button><button onClick={balanced} className="text-gold underline">{t('تشكيلة متوازنة', 'Balanced mix')}</button><button onClick={() => { setSlots(Array(size).fill(null)); setActive(0) }} className="text-ink/50 underline">{t('إفراغ', 'Clear')}</button></div>
               </div>
               <div className="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2">{CATEGORIES.filter((c) => c.id !== 'box').map((c) => <button key={c.id} onClick={() => setCat(c.id)} className={`shrink-0 px-4 py-1.5 rounded-full text-xs border transition ${cat === c.id ? 'bg-choco text-cream border-choco' : 'border-choco/20 hover:border-gold'}`}>{t(c)}</button>)}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{FILLINGS.filter((f) => cat === 'all' || f.cat === cat).map((f) => { const n = counts[f.id] || 0; return (
                 <div key={f.id} draggable onDragStart={(e) => e.dataTransfer.setData('text', f.id)} className={`group relative bg-white rounded-2xl p-3 flex items-center gap-3 transition border-2 ${n ? 'border-gold/60' : 'border-transparent'} hover:shadow-lg cursor-grab active:cursor-grabbing`}>
                   <button onClick={() => place(f.id)} className="flex items-center gap-3 flex-1 min-w-0 text-start" aria-label={`${t('أضف', 'Add')} ${t(f)}`}>
-                    <Bonbon f={f} size="2.75rem" className="shrink-0 group-hover:scale-110 transition" />
+                    <Bonbon f={f} size="2.75rem" className="shrink-0 group-hover:opacity-90 transition" />
                     <span className="min-w-0"><span className="block text-sm text-choco leading-tight">{t(f)}</span><span className="text-[10px] text-ink/40">{t(CATEGORIES.find((c) => c.id === f.cat))}</span></span>
                   </button>
                   {n > 0 && <div className="flex flex-col items-center text-xs"><button onClick={() => place(f.id)} disabled={full && active == null} className="w-6 h-6 rounded-full hover:bg-choco/5 disabled:opacity-30">+</button><b className="text-choco">{n}</b><button onClick={() => removeOne(f.id)} className="w-6 h-6 rounded-full hover:bg-choco/5">−</button></div>}
@@ -163,7 +163,7 @@ export default function GiftBuilder() {
                 <span className="flex justify-between text-[11px] text-ink/40 mt-1"><span>{t('يُطبع بالذهبي على الغطاء', 'Gold-foiled on the lid')}</span><span>{name.length}/{NAME_MAX}</span></span></label>
               <label className="block"><span className="text-sm text-choco">{t('رسالة الكارت المطبوع (اختياري)', 'Printed card message (optional)')}</span>
                 <textarea maxLength={MESSAGE_MAX} rows="4" className="input mt-1" dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('كل سنة وانتي طيبة ♥', 'Happy birthday ♥')} />
-                <span className="flex justify-between text-[11px] text-ink/40 mt-1"><span className="flex gap-2 flex-wrap">{[t('كل سنة وانت طيب 🎂', 'Happy Birthday 🎂'), t('مبروك 💍', 'Congratulations 💍'), t('شكراً من القلب 🤍', 'Thank you 🤍'), t('رمضان كريم 🌙', 'Ramadan Kareem 🌙')].map((s) => <button type="button" key={s} onClick={() => setMessage(s)} className="underline hover:text-gold">{s}</button>)}</span><span>{message.length}/{MESSAGE_MAX}</span></span></label>
+                <span className="flex justify-between text-[11px] text-ink/40 mt-1"><span className="flex gap-2 flex-wrap">{[t('كل سنة وانت طيب', 'Happy Birthday'), t('مبروك', 'Congratulations'), t('شكراً من القلب', 'Thank you'), t('رمضان كريم', 'Ramadan Kareem')].map((s) => <button type="button" key={s} onClick={() => setMessage(s)} className="underline hover:text-gold">{s}</button>)}</span><span>{message.length}/{MESSAGE_MAX}</span></span></label>
               <div><span className="text-sm text-choco">{t('لون الشريط', 'Ribbon colour')}: <b className="font-normal text-gold">{t(RIBBONS.find((r) => r.id === ribbon))}</b></span>
                 <div className="flex gap-3 mt-2">{RIBBONS.map((r) => <button key={r.id} onClick={() => setRibbon(r.id)} aria-label={t(r)} aria-pressed={ribbon === r.id} className={`w-10 h-10 rounded-full border-2 transition ${ribbon === r.id ? 'border-gold scale-110 ring-2 ring-gold/30' : 'border-choco/20'}`} style={{ background: r.hex }} />)}</div></div>
               <div className="card p-5 text-sm space-y-1.5">

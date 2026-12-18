@@ -1,5 +1,5 @@
 // Admin UI kit — reuses storefront design tokens (choco/caramel/cream/gold/ink).
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, cloneElement, useContext, useEffect, useState, useCallback } from 'react'
 import { useStore } from '../../store'
 
 export const AdminCtx = createContext(null)
@@ -44,16 +44,16 @@ export const inputCls = 'w-full border border-choco/15 bg-white rounded-xl px-3 
 export const Input = (p) => <input {...p} className={`${inputCls} ${p.className || ''}`} />
 export const Select = ({ children, ...p }) => <select {...p} className={`${inputCls} ${p.className || ''}`}>{children}</select>
 export const Textarea = (p) => <textarea rows={3} {...p} className={`${inputCls} ${p.className || ''}`} />
-export const Toggle = ({ checked, onChange, label }) => <label className="inline-flex items-center gap-2 cursor-pointer select-none text-sm"><button type="button" role="switch" aria-checked={!!checked} onClick={() => onChange(!checked)} className={`w-10 h-6 rounded-full relative transition ${checked ? 'bg-choco' : 'bg-choco/15'}`}><span className={`absolute top-1 w-4 h-4 rounded-full bg-cream transition-all ${checked ? 'start-5 bg-gold' : 'start-1'}`} /></button>{label}</label>
+export const Toggle = ({ checked, onChange, label }) => <label className="inline-flex items-center gap-2 cursor-pointer select-none text-sm"><button type="button" role="switch" aria-checked={!!checked} onClick={() => onChange(!checked)} className={`w-10 h-6 rounded-full relative transition ${checked ? 'bg-choco' : 'bg-choco/15'}`}><span className={`absolute top-1 w-4 h-4 rounded-full bg-cream transition ${checked ? 'start-5 bg-gold' : 'start-1'}`} /></button>{label}</label>
 export const Empty = ({ children }) => <div className="text-center text-sm text-ink/40 py-14">{children}</div>
 export const Spinner = () => <div className="py-16 grid place-items-center"><span className="w-8 h-8 rounded-full border-4 border-gold/30 border-t-gold animate-spin" /></div>
-export const Table = ({ head, children }) => <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-start text-[11px] uppercase tracking-wider text-ink/40 border-b border-choco/5">{head.map((h, i) => <th key={i} className="text-start font-semibold px-4 py-3 whitespace-nowrap">{h}</th>)}</tr></thead><tbody className="divide-y divide-choco/5">{children}</tbody></table></div>
+export const Table = ({ head, children }) => <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-start text-[11px] text-ink/40 border-b border-choco/5">{head.map((h, i) => <th key={i} className="text-start font-semibold px-4 py-3 whitespace-nowrap">{h}</th>)}</tr></thead><tbody className="divide-y divide-choco/5">{children}</tbody></table></div>
 export const Td = ({ className = '', ...p }) => <td className={`px-4 py-3 align-middle ${className}`} {...p} />
 
 export function Drawer({ open, onClose, title, children, footer, wide }) {
   useEffect(() => { if (!open) return; const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open, onClose])
   if (!open) return null
-  return <div className="fixed inset-0 z-50 flex justify-end print:hidden" role="dialog" aria-modal="true"><div className="absolute inset-0 bg-choco/40 backdrop-blur-sm" onClick={onClose} />
+  return <div className="fixed inset-0 z-50 flex justify-end print:hidden" role="dialog" aria-modal="true"><div className="absolute inset-0 bg-choco/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
     <div className={`relative h-full w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} bg-cream shadow-2xl flex flex-col animate-fadeUp`}>
       <div className="flex items-center justify-between px-6 py-4 border-b border-choco/10 bg-white"><h2 className="font-serif text-xl text-choco">{title}</h2><button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-choco/5 text-xl" aria-label="close">×</button></div>
       <div className="flex-1 overflow-y-auto p-6">{children}</div>
@@ -88,12 +88,15 @@ export function ImageField({ value = [], onChange, max = 8 }) {
   return <div>
     <div className="flex flex-wrap gap-3">{value.map((src, i) => <div key={src + i} className="relative w-24 h-24 rounded-xl overflow-hidden bg-white border border-choco/10 group"><img src={src} alt="" className="w-full h-full object-cover" />{i === 0 && <span className="absolute top-1 start-1 text-[9px] bg-choco text-gold px-1.5 rounded">{t('رئيسية', 'Main')}</span>}
       <div className="absolute inset-x-0 bottom-0 flex justify-between bg-choco/70 text-cream text-xs opacity-0 group-hover:opacity-100 transition"><button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="px-2 py-1 disabled:opacity-30">‹</button><button type="button" onClick={() => onChange(value.filter((_, k) => k !== i))} className="px-2 py-1">✕</button><button type="button" disabled={i === value.length - 1} onClick={() => move(i, 1)} className="px-2 py-1 disabled:opacity-30">›</button></div></div>)}
-      {value.length < max && <label className={`w-24 h-24 rounded-xl border-2 border-dashed border-choco/20 grid place-items-center text-center text-[11px] text-ink/50 cursor-pointer hover:border-gold ${busy ? 'animate-pulse' : ''}`}><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => upload(e.target.files)} />{busy ? '…' : <span>＋<br />{t('رفع صورة', 'Upload')}</span>}</label>}</div>
-    <div className="flex gap-2 mt-2"><Input dir="ltr" placeholder="https://… image URL" value={url} onChange={(e) => setUrl(e.target.value)} /><Btn type="button" kind="ghost" disabled={!/^(https:\/\/|\/uploads\/)/.test(url)} onClick={() => { onChange([...value, url]); setUrl('') }}>{t('إضافة', 'Add')}</Btn></div>
+      {value.length < max && <label className={`w-24 h-24 rounded-xl border-2 border-dashed border-choco/20 grid place-items-center text-center text-[11px] text-ink/50 cursor-pointer hover:border-gold ${busy ? 'opacity-60' : ''}`}><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => upload(e.target.files)} />{busy ? '…' : <span>＋<br />{t('رفع صورة', 'Upload')}</span>}</label>}</div>
+    <div className="flex gap-2 mt-2"><Input dir="ltr" aria-label={t('رابط الصورة', 'Image URL')} placeholder="https://… image URL" value={url} onChange={(e) => setUrl(e.target.value)} /><Btn type="button" kind="ghost" disabled={!/^(https:\/\/|\/uploads\/)/.test(url)} onClick={() => { onChange([...value, url]); setUrl('') }}>{t('إضافة', 'Add')}</Btn></div>
     {err && <p className="text-[11px] text-red-700 mt-1">{err}</p>}
   </div>
 }
 export function Confirm({ text, onYes, children, kind = 'danger' }) {
   const { t } = useStore()
-  return <span onClick={(e) => { e.stopPropagation(); if (window.confirm(text || t('هل أنت متأكد؟', 'Are you sure?'))) onYes() }}>{children || <Btn kind={kind} type="button">{t('حذف', 'Delete')}</Btn>}</span>
+  const ask = (e) => { e?.stopPropagation?.(); if (window.confirm(text || t('هل أنت متأكد؟', 'Are you sure?'))) onYes() }
+  // The handler goes on the real control, not on a wrapper: a clickable span around a button is not keyboard reachable.
+  if (!children) return <Btn kind={kind} type="button" onClick={ask}>{t('حذف', 'Delete')}</Btn>
+  return cloneElement(children, { onClick: ask })
 }

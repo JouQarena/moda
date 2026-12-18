@@ -5,14 +5,45 @@ import { Stars } from '../../components/ui'
 import { useLoad, aapi, useAdmin, Card, PageTitle, Spinner, Status, money, dt, Btn, Input, Select, Field, Toggle, Loc, Drawer, Confirm, Table, Td, Empty, useForm, errText, ImageField, Textarea } from './kit'
 
 // ───────── Reviews ─────────
+// Reviews are never seeded: the shop shows only what is approved here. The team can add a review
+// for a customer who sent one on WhatsApp, edit it, hide it or delete it.
+function ReviewForm({ item, products, onClose, onSaved }) {
+  const { t } = useStore()
+  const F = useForm(item ? { productId: item.productId, name: item.name, stars: item.stars, comment: item.comment, status: item.status } : { productId: products?.[0]?.id || '', name: '', stars: 5, comment: '', status: 'approved' })
+  const { f, set, errors } = F
+  const save = () => F.run(async (v) => {
+    const body = { productId: v.productId, name: String(v.name || '').trim(), stars: Number(v.stars), comment: String(v.comment || '').trim(), status: v.status }
+    const r = item ? await aapi('/reviews/' + item.id, { method: 'PUT', body }) : await aapi('/reviews', { method: 'POST', body })
+    onSaved(r.item)
+  }).catch(() => {})
+  return <Drawer open onClose={onClose} title={item ? t('تعديل تقييم', 'Edit review') : t('تقييم جديد', 'New review')} footer={<>{F.err && <span className="text-sm text-red-700 me-auto self-center">{errText(F.err, t)}</span>}<Btn kind="ghost" onClick={onClose}>{t('إلغاء', 'Cancel')}</Btn><Btn disabled={F.busy} onClick={save}>{t('حفظ', 'Save')}</Btn></>}>
+    <div className="space-y-4">
+      <Field label={t('المنتج', 'Product')} error={errors.productId}>
+        <Select value={f.productId} onChange={set('productId')}>{(products || []).map((p) => <option key={p.id} value={p.id}>{t(p.name)}</option>)}</Select>
+      </Field>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Field label={t('اسم صاحب التقييم', 'Reviewer name')} error={errors.name}><Input value={f.name} onChange={set('name')} maxLength={40} /></Field>
+        <Field label={t('النجوم', 'Stars')} error={errors.stars}><Select value={f.stars} onChange={set('stars')}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}</Select></Field>
+      </div>
+      <Field label={t('التقييم', 'Review')} error={errors.comment}><Textarea rows={4} value={f.comment} onChange={set('comment')} maxLength={600} /></Field>
+      <Field label={t('الحالة', 'Status')} error={errors.status} hint={t('المنشور فقط هو اللي يظهر على الموقع', 'Only approved reviews show on the site')}>
+        <Select value={f.status} onChange={set('status')}><option value="approved">{t('منشور', 'Approved')}</option><option value="pending">{t('معلق', 'Pending')}</option><option value="hidden">{t('مخفي', 'Hidden')}</option></Select>
+      </Field>
+    </div>
+  </Drawer>
+}
+
 function Reviews() {
   const { t, lang } = useStore(); const [st, setSt] = useState('pending'); const { data, reload } = useLoad('/reviews?status=' + st)
+  const products = useLoad('/products'); const [edit, setEdit] = useState(null)
+  const pname = (id) => { const p = products.data?.items?.find((x) => x.id === id); return p ? t(p.name) : id }
   return <>
-    <PageTitle title={t('التقييمات', 'Reviews')} sub={t('التقييمات الجديدة لا تظهر حتى تتم الموافقة عليها', 'New reviews stay hidden until approved')} />
-    <div className="flex gap-2 mb-3">{[['pending', 'بانتظار المراجعة', 'Pending'], ['approved', 'منشورة', 'Approved'], ['', 'الكل', 'All']].map(([k, a, e]) => <button key={k} onClick={() => setSt(k)} className={`px-3.5 py-1.5 rounded-full text-xs border ${st === k ? 'bg-choco text-cream border-choco' : 'bg-white border-choco/10'}`}>{t(a, e)}</button>)}</div>
-    {!data ? <Spinner /> : !data.items.length ? <Card><Empty>{t('لا توجد تقييمات', 'No reviews')}</Empty></Card> : <div className="grid md:grid-cols-2 gap-3">{data.items.map((r) => <Card key={r.id} className="p-4"><div className="flex justify-between items-start gap-2"><div><b className="text-choco">{r.name}</b> <Stars n={r.stars} /><p className="text-[11px] text-ink/40">{r.productId} · {dt(r.createdAt, lang)}</p></div><span className={`text-[11px] px-2 py-0.5 rounded-full ${r.status === 'approved' ? 'bg-green-50 text-green-800' : 'bg-yellow-50 text-yellow-800'}`}>{r.status === 'approved' ? t('منشور', 'Approved') : t('معلق', 'Pending')}</span></div>
+    <PageTitle title={t('التقييمات', 'Reviews')} sub={t('التقييمات الجديدة لا تظهر حتى تتم الموافقة عليها', 'New reviews stay hidden until approved')} actions={<Btn disabled={!products.data} onClick={() => setEdit('new')}>＋ {t('تقييم', 'Review')}</Btn>} />
+    <div className="flex gap-2 mb-3">{[['pending', 'بانتظار المراجعة', 'Pending'], ['approved', 'منشورة', 'Approved'], ['hidden', 'مخفية', 'Hidden'], ['', 'الكل', 'All']].map(([k, a, e]) => <button key={k} onClick={() => setSt(k)} className={`px-3.5 py-1.5 rounded-full text-xs border ${st === k ? 'bg-choco text-cream border-choco' : 'bg-white border-choco/10'}`}>{t(a, e)}</button>)}</div>
+    {!data ? <Spinner /> : !data.items.length ? <Card><Empty>{t('لا توجد تقييمات', 'No reviews')}</Empty></Card> : <div className="grid md:grid-cols-2 gap-3">{data.items.map((r) => <Card key={r.id} className="p-4"><div className="flex justify-between items-start gap-2"><div><b className="text-choco">{r.name}</b> <Stars n={r.stars} /><p className="text-[11px] text-ink/40">{pname(r.productId)} · {dt(r.createdAt, lang)}</p></div><span className={`text-[11px] px-2 py-0.5 rounded-full ${r.status === 'approved' ? 'bg-green-50 text-green-800' : r.status === 'hidden' ? 'bg-ink/5 text-ink/50' : 'bg-yellow-50 text-yellow-800'}`}>{r.status === 'approved' ? t('منشور', 'Approved') : r.status === 'hidden' ? t('مخفي', 'Hidden') : t('معلق', 'Pending')}</span></div>
       <p className="text-sm mt-2 whitespace-pre-wrap">{r.comment}</p>
-      <div className="flex gap-2 mt-3">{r.status !== 'approved' && <Btn kind="gold" onClick={async () => { await aapi(`/reviews/${r.id}/approve`, { method: 'POST' }); reload() }}>✓ {t('موافقة', 'Approve')}</Btn>}<Confirm onYes={async () => { await aapi('/reviews/' + r.id, { method: 'DELETE' }); reload() }} /></div></Card>)}</div>}
+      <div className="flex gap-2 mt-3">{r.status !== 'approved' && <Btn kind="gold" onClick={async () => { await aapi(`/reviews/${r.id}/approve`, { method: 'POST' }); reload() }}>✓ {t('موافقة', 'Approve')}</Btn>}<Btn kind="ghost" onClick={() => setEdit(r)}>{t('تعديل', 'Edit')}</Btn><Confirm onYes={async () => { await aapi('/reviews/' + r.id, { method: 'DELETE' }); reload() }} /></div></Card>)}</div>}
+    {edit && <ReviewForm item={edit === 'new' ? null : edit} products={products.data?.items} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />}
   </>
 }
 
@@ -21,9 +52,9 @@ function Customers() {
   const { t, lang } = useStore(); const [q, setQ] = useState(''); const { data } = useLoad('/customers?q=' + encodeURIComponent(q)); const [open, setOpen] = useState(null); const detail = useLoad(open ? '/customers/' + encodeURIComponent(open) : '/meta', [open])
   return <>
     <PageTitle title={t('العملاء', 'Customers')} sub={data && t(`${data.items.length} عميل (مسجلين وزوار)`, `${data.items.length} customers (registered & guests)`)} />
-    <Card className="p-3 mb-3"><Input placeholder={t('بحث بالاسم أو الهاتف أو البريد', 'Search name, phone or email')} value={q} onChange={(e) => setQ(e.target.value)} /></Card>
+    <Card className="p-3 mb-3"><Input aria-label={t('بحث بالاسم أو الهاتف أو البريد', 'Search name, phone or email')} placeholder={t('بحث بالاسم أو الهاتف أو البريد', 'Search name, phone or email')} value={q} onChange={(e) => setQ(e.target.value)} /></Card>
     <Card>{!data ? <Spinner /> : !data.items.length ? <Empty>—</Empty> : <Table head={[t('العميل', 'Customer'), t('الهاتف', 'Phone'), t('الطلبات', 'Orders'), t('إجمالي الإنفاق', 'Spent'), t('آخر طلب', 'Last order'), '']}>
-      {data.items.map((c) => <tr key={c.key} onClick={() => setOpen(c.key)} className="hover:bg-cream/60 cursor-pointer"><Td><p className="font-medium text-choco">{c.name || '—'}</p><p className="text-[11px] text-ink/40" dir="ltr">{c.email}</p></Td><Td dir="ltr" className="text-xs">{c.phone || '—'}</Td><Td>{c.orders}</Td><Td>{money(c.spent, lang)}</Td><Td className="text-xs">{c.last ? dt(c.last, lang, { dateStyle: 'medium' }) : '—'}</Td><Td><span className={`text-[10px] px-2 py-0.5 rounded-full ${c.registered ? 'bg-gold/15 text-choco' : 'bg-ink/5 text-ink/50'}`}>{c.registered ? t('مسجل', 'Account') : t('زائر', 'Guest')}</span></Td></tr>)}
+      {data.items.map((c) => <tr key={c.key} onClick={() => setOpen(c.key)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(c.key) }} role="link" tabIndex={0} className="hover:bg-cream/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><Td><p className="font-medium text-choco">{c.name || '—'}</p><p className="text-[11px] text-ink/40" dir="ltr">{c.email}</p></Td><Td dir="ltr" className="text-xs">{c.phone || '—'}</Td><Td>{c.orders}</Td><Td>{money(c.spent, lang)}</Td><Td className="text-xs">{c.last ? dt(c.last, lang, { dateStyle: 'medium' }) : '—'}</Td><Td><span className={`text-[10px] px-2 py-0.5 rounded-full ${c.registered ? 'bg-gold/15 text-choco' : 'bg-ink/5 text-ink/50'}`}>{c.registered ? t('مسجل', 'Account') : t('زائر', 'Guest')}</span></Td></tr>)}
     </Table>}</Card>
     <Drawer open={!!open} onClose={() => setOpen(null)} wide title={detail.data?.customer?.name || t('العميل', 'Customer')}>
       {!detail.data?.customer ? <Spinner /> : <div className="space-y-4">

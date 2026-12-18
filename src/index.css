@@ -2,14 +2,18 @@
 html{scroll-behavior:smooth}
 [dir=rtl] body{font-family:Cairo,sans-serif}
 @layer components{
- .btn{@apply inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full font-medium transition-all duration-300 active:scale-95}
+ .btn{@apply inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full font-medium transition duration-300 active:scale-95}
  .btn-primary{@apply btn bg-choco text-cream hover:bg-[#2a1a17] hover:shadow-xl hover:shadow-choco/20}
  .btn-gold{@apply btn bg-gold text-choco hover:bg-caramel}
  .btn-outline{@apply btn border border-choco text-choco hover:bg-choco hover:text-cream}
  .container-x{@apply max-w-7xl mx-auto px-5 md:px-8}
  .h-title{@apply font-serif text-3xl md:text-5xl text-choco}
- .eyebrow{@apply text-gold tracking-[.3em] uppercase text-xs font-semibold}
+ .eyebrow{@apply text-gold text-xs font-semibold}
  .input{@apply w-full border border-choco/20 bg-white rounded-xl px-4 py-3 outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition}
  .card{@apply bg-white rounded-3xl shadow-sm hover:shadow-xl transition-shadow duration-500}
 }
 .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+/* Respect the reader's motion preference: no looping or long animations for them. */
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}

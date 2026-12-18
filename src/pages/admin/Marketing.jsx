@@ -58,7 +58,7 @@ function Shipping() {
     <Card><div className="flex justify-between items-center p-5 pb-2"><h2 className="font-serif text-lg text-choco">{t('المناطق', 'Areas')}</h2><Btn kind="ghost" onClick={() => set('areas', [...data.areas, { id: 'area-' + Date.now().toString(36), ar: '', en: '', fee: null, eta: 1, active: true }])}>＋ {t('منطقة', 'Area')}</Btn></div>
       <Table head={['عربي', 'English', t('رسوم خاصة', 'Fee override'), t('أيام', 'ETA days'), t('مفعلة', 'Active'), '']}>{data.areas.map((a, i) => <tr key={i} className={a.active === false ? 'opacity-60' : ''}>
         <Td><Input dir="rtl" value={a.ar} onChange={(e) => upd(i, { ar: e.target.value })} /></Td><Td><Input dir="ltr" value={a.en} onChange={(e) => upd(i, { en: e.target.value })} /></Td>
-        <Td><Input type="number" min="0" className="w-28" placeholder={String(data.flatFee)} value={a.fee ?? ''} onChange={(e) => upd(i, { fee: num(e.target.value) })} /></Td>
+        <Td><Input type="number" min="0" className="w-28" aria-label={t('رسوم التوصيل', 'Delivery fee')} placeholder={String(data.flatFee)} value={a.fee ?? ''} onChange={(e) => upd(i, { fee: num(e.target.value) })} /></Td>
         <Td><Input type="number" min="1" max="7" className="w-20" value={a.eta ?? 1} onChange={(e) => upd(i, { eta: num(e.target.value) })} /></Td>
         <Td><Toggle checked={a.active !== false} onChange={(v) => upd(i, { active: v })} /></Td><Td><button onClick={() => set('areas', data.areas.filter((_, j) => j !== i))} className="text-red-700 text-xs">✕</button></Td></tr>)}</Table>
       <p className="text-[11px] text-ink/40 p-4">{t('اترك الرسوم فارغة لاستخدام الرسوم الافتراضية.', 'Leave the fee empty to use the default fee.')}</p></Card>

@@ -14,7 +14,7 @@ const useOrders = () => { const [o, setO] = useState(null); useEffect(() => { ap
 
 export default function Account() {
   const { t, user, authReady, signOut } = useStore(); const nav = useNavigate(); const { tab = 'overview', id } = useParams()
-  if (!authReady) return <div className="container-x py-32 text-center text-ink/40 animate-pulse">…</div>
+  if (!authReady) return <div className="container-x py-32 text-center text-ink/40">…</div>
   if (!user) return <Navigate to={`/login?next=/account${tab !== 'overview' ? '/' + tab : ''}`} replace />
   const TABS = [['overview', 'نظرة عامة', 'Overview', '◎'], ['orders', 'طلباتي', 'Orders', '📦'], ['wishlist', 'المفضلة', 'Wishlist', '♥'], ['addresses', 'العناوين', 'Addresses', '📍'], ['profile', 'الحساب والإشعارات', 'Profile & alerts', '⚙︎']]
   return (
@@ -54,10 +54,10 @@ function Overview() {
 
 function Orders() {
   const { t, lang } = useStore(); const orders = useOrders()
-  if (!orders) return <p className="text-ink/40 animate-pulse">{t('جارٍ التحميل…', 'Loading…')}</p>
+  if (!orders) return <p className="text-ink/40">{t('جارٍ التحميل…', 'Loading…')}</p>
   if (!orders.length) return <div className="card p-10 text-center"><p className="text-4xl">📦</p><p className="text-ink/50 mt-2">{t('لا توجد طلبات بعد', 'No orders yet')}</p><Link to="/shop" className="btn-primary mt-5">{t('ابدأ التسوق', 'Start shopping')}</Link></div>
   return <div className="space-y-4">{orders.map((o) => (
-    <Link to={`/account/orders/${o.id}`} key={o.id} className="card p-5 flex gap-4 items-center hover:-translate-y-0.5 transition">
+    <Link to={`/account/orders/${o.id}`} key={o.id} className="card p-5 flex gap-4 items-center hover:border-gold/30 transition">
       <div className="flex -space-x-3 rtl:space-x-reverse shrink-0">{o.totals.lines.slice(0, 3).map((l, i) => <Img key={i} src={itemImg(l)} alt="" className="w-12 h-12 rounded-full border-2 border-white" />)}</div>
       <div className="flex-1 min-w-0"><div className="flex flex-wrap items-center gap-2"><b className="text-choco" dir="ltr">#{o.id}</b><Chip s={o.status} /></div><p className="text-xs text-ink/50 truncate mt-1">{new Date(o.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' })} · {o.totals.lines.map((i) => `${i.qty}× ${itemName(i, t)}`).join(' · ')}</p></div>
       <span className="text-gold font-semibold shrink-0">{egp(o.totals.total, lang)}</span>
@@ -68,7 +68,7 @@ function OrderDetail({ id }) {
   const { t, lang, addToCart } = useStore(); const [o, setO] = useState(null); const [err, setErr] = useState(false)
   useEffect(() => { api(`/orders/${id}`).then((r) => setO(r.order)).catch(() => setErr(true)) }, [id])
   if (err) return <p className="text-ink/50">{t('الطلب غير موجود', 'Order not found')}</p>
-  if (!o) return <p className="text-ink/40 animate-pulse">…</p>
+  if (!o) return <p className="text-ink/40">…</p>
   const reorder = () => o.totals.lines.forEach((l) => { const p = PRODUCTS.find((x) => x.id === l.id); if (p) addToCart({ id: p.id, name: p.name, price: p.price, img: p.img, filling: l.filling }, l.qty) })
   return (<div className="space-y-6">
     <Link to="/account/orders" className="text-sm text-gold">← {t('كل الطلبات', 'All orders')}</Link>
@@ -102,7 +102,7 @@ function Addresses() {
   }
   const del = async (id) => { if (!confirm(t('حذف هذا العنوان؟', 'Delete this address?'))) return; const r = await api(`/account/addresses/${id}`, { method: 'DELETE' }); setList(r.addresses) }
   const makeDefault = async (id) => { const r = await api(`/account/addresses/${id}`, { method: 'PUT', body: { isDefault: true } }); setList(r.addresses) }
-  if (!list) return <p className="text-ink/40 animate-pulse">…</p>
+  if (!list) return <p className="text-ink/40">…</p>
   return (<div className="space-y-4">
     <div className="flex justify-between items-center"><h2 className="font-serif text-2xl text-choco">{t('عناويني', 'My addresses')}</h2>{!edit && <button onClick={() => setEdit({ ...blank })} className="btn-primary !py-2 text-sm">+ {t('عنوان جديد', 'New address')}</button>}</div>
     <p className="text-xs text-ink/50">📍 {t('التوصيل متاح داخل القاهرة فقط', 'Delivery available in Cairo only')}</p>

@@ -8,7 +8,7 @@ export const Img = ({ src, alt, className = '' }) => <img src={src} alt={alt} lo
 export const Reveal = ({ children, className = '', delay = 0 }) => {
   const r = useRef(); const [v, setV] = useState(false)
   useEffect(() => { const o = new IntersectionObserver(([e]) => e.isIntersecting && (setV(true), o.disconnect()), { threshold: .12 }); o.observe(r.current); return () => o.disconnect() }, [])
-  return <div ref={r} style={{ transitionDelay: delay + 'ms' }} className={`transition-all duration-700 ${v ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'} ${className}`}>{children}</div>
+  return <div ref={r} style={{ transitionDelay: delay + 'ms' }} className={`transition duration-700 ${v ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'} ${className}`}>{children}</div>
 }
 
 export const Stars = ({ n = 5, size = 'text-sm' }) => <span className={`text-gold ${size}`} aria-label={`${n} stars`}>{'★'.repeat(Math.round(n))}<span className="text-gold/30">{'★'.repeat(5 - Math.round(n))}</span></span>
@@ -29,14 +29,14 @@ export function ProductCard({ p }) {
   return (
     <article className="group card overflow-hidden flex flex-col">
       <div className="relative aspect-square overflow-hidden bg-choco/5">
-        <Link to={`/product/${p.id}`}><Img src={p.img} alt={t(p.name)} className="w-full h-full group-hover:scale-110 transition-transform duration-[1.2s]" /></Link>
+        <Link to={`/product/${p.id}`}><Img src={p.img} alt={t(p.name)} className="w-full h-full group-hover:opacity-90 transition-opacity duration-[1.2s]" /></Link>
         <div className="absolute top-3 start-3 flex flex-col gap-1.5">
-          {p.pure && <span className="bg-choco text-gold text-[10px] tracking-widest px-2.5 py-1 rounded-full">MODA PURE</span>}
+          {p.pure && <span className="bg-choco text-gold text-[10px] px-2.5 py-1 rounded-full">MODA PURE</span>}
           {p.inStock === false && <span className="bg-white/95 text-red-700 text-[10px] font-bold px-2.5 py-1 rounded-full">{t('نفدت الكمية', 'Sold out')}</span>}
           {p.badge && t(p.badge) && <span className="bg-gold text-choco text-[10px] font-bold px-2.5 py-1 rounded-full">{t(p.badge)}</span>}
           {p.old && <span className="bg-caramel text-choco text-[10px] font-bold px-2.5 py-1 rounded-full">-{Math.round((1 - p.price / p.old) * 100)}%</span>}
         </div>
-        <button onClick={() => toggleWish(p.id)} aria-label="wishlist" className="absolute top-3 end-3 w-10 h-10 rounded-full bg-white/90 backdrop-blur grid place-items-center text-choco hover:scale-110 transition"><Heart on={wish.includes(p.id)} /></button>
+        <button onClick={() => toggleWish(p.id)} aria-label="wishlist" className="absolute top-3 end-3 w-10 h-10 rounded-full bg-white/90 backdrop-blur grid place-items-center text-choco hover:bg-cream transition"><Heart on={wish.includes(p.id)} /></button>
         {p.inStock !== false && <button onClick={() => addToCart({ id: p.id, name: p.name, price: p.price, img: p.img })} className="absolute bottom-0 inset-x-0 bg-choco/95 text-cream py-3 text-sm translate-y-full group-hover:translate-y-0 transition-transform duration-500 hidden md:block">{t('أضف إلى السلة', 'Add to cart')}</button>}
       </div>
       <div className="p-4 md:p-5 flex flex-col flex-1 text-center">

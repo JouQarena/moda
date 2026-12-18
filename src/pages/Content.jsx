@@ -11,7 +11,7 @@ import { api } from '../lib/api'
 import { SITE, loc, hasHours, socials, waLink, telLink, mapInfo, localBusinessLd, fillTokens } from '../lib/site'
 
 const L = (t, x) => (x == null ? '' : typeof x === 'string' ? x : t(x))
-const Skeleton = ({ className = '' }) => <div className={`animate-pulse bg-choco/10 rounded-3xl ${className}`} />
+const Skeleton = ({ className = '' }) => <div aria-hidden="true" className={`bg-choco/10 rounded-3xl ${className}`} />
 
 // ───────────────────────── Countdown ─────────────────────────
 function cairoMidnight() { // next 00:00 in Africa/Cairo
@@ -36,7 +36,7 @@ export function OfferCard({ o }) {
   const scope = o.discountType === 'bundle' ? t('باقة: قطعة من كل منتج', 'Bundle: one of each') : items.length ? items.map((p) => t(p.name)).join('، ') : o.categories?.length ? t('على أقسام مختارة', 'On selected categories') : t('على كل المنتجات', 'On all products')
   const to = items.length === 1 ? `/product/${items[0].id}` : o.categories?.length === 1 && !items.length ? `/shop?cat=${o.categories[0]}` : '/shop'
   return <article className="card overflow-hidden h-full flex flex-col group">
-    <div className="relative aspect-[4/3] overflow-hidden bg-choco/5">{o.image ? <Img src={o.image} alt={L(t, o.title)} className="w-full h-full group-hover:scale-105 transition duration-700" /> : <div className="w-full h-full grid place-items-center text-5xl">🎁</div>}
+    <div className="relative aspect-[4/3] overflow-hidden bg-choco/5">{o.image ? <Img src={o.image} alt={L(t, o.title)} className="w-full h-full group-hover:opacity-90 transition-opacity duration-700" /> : <div className="w-full h-full grid place-items-center text-5xl">🎁</div>}
       <span className="absolute top-4 end-4 bg-gold text-choco font-bold text-sm px-3 py-1 rounded-full" dir="ltr">{offerBadge(o, lang)}</span></div>
     <div className="p-6 flex flex-col flex-1">
       <h3 className="font-serif text-xl text-choco">{L(t, o.title)}</h3>{o.description && <p className="text-sm text-ink/60 mt-2">{L(t, o.description)}</p>}
@@ -71,6 +71,16 @@ export function Offers() {
 }
 
 // ───────────────────────── ABOUT ─────────────────────────
+// Customers who really ordered: the number comes from the API (baseline from Settings + distinct
+// customers in the orders table), so nothing here is typed by hand.
+function CustomersCount() {
+  const { t, lang } = useStore()
+  const n = SITE.customers?.total || 0
+  return <div className="mt-12 text-center">
+    <p className="font-serif text-4xl md:text-5xl text-choco">{Number(n).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+    <p className="text-sm text-ink/60 mt-1">{t('عميل طلب مننا', 'customers have ordered from us')}</p>
+  </div>
+}
 export function About() {
   const { t, lang } = useStore(); const { data: a, loading } = useContent(getAbout)
   if (loading) return <div className="container-x py-20 space-y-6"><Skeleton className="h-64" /><Skeleton className="h-40" /></div>
@@ -83,9 +93,10 @@ export function About() {
       <Reveal delay={120}><p className="eyebrow mb-3">{t('الحكاية', 'The story')}</p><h2 className="h-title">{L(t, a.heading)}</h2><div className="h-px w-16 bg-gold my-5" /><PortableText value={a.story?.[lang]?.length ? a.story[lang] : a.story?.ar} /></Reveal>
     </section>
     <section className="bg-white py-16"><div className="container-x"><SectionHead eyebrow={t('رحلتنا', 'Our journey')} title={t('محطات مهمة', 'Milestones')} />
-      <ol className="relative grid md:grid-cols-4 gap-8 md:gap-4"><span className="hidden md:block absolute top-6 inset-x-[12%] h-px bg-gold/40" />{a.milestones?.map((m, i) => <Reveal key={i} delay={i * 100}><li className="text-center relative"><span className="relative z-10 mx-auto w-12 h-12 rounded-full bg-choco text-gold grid place-items-center font-serif text-sm">{m.year.slice(2)}</span><p className="font-serif text-2xl text-gold mt-4">{m.year}</p><p className="text-sm text-ink/70 mt-1">{L(t, m.text)}</p></li></Reveal>)}</ol></div></section>
+      <ol className="relative grid md:grid-cols-4 gap-8 md:gap-4"><span className="hidden md:block absolute top-6 inset-x-[12%] h-px bg-gold/40" />{a.milestones?.map((m, i) => <Reveal key={i} delay={i * 100}><li className="text-center relative"><span className="relative z-10 mx-auto w-12 h-12 rounded-full bg-choco text-gold grid place-items-center font-serif text-sm">{m.year.slice(2)}</span><p className="font-serif text-2xl text-gold mt-4">{m.year}</p><p className="text-sm text-ink/70 mt-1">{L(t, m.text)}</p></li></Reveal>)}</ol>
+      <CustomersCount /></div></section>
     <section className="container-x py-16"><SectionHead eyebrow={t('قيمنا', 'Our values')} title={t('ما يميزنا', 'What makes us different')} />
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">{a.values?.map((v, i) => <Reveal key={i} delay={i * 80}><div className="card p-7 text-center h-full"><span className="text-4xl">{v.icon}</span><h3 className="font-serif text-xl text-choco mt-3">{L(t, v.title)}</h3><p className="text-sm text-ink/60 mt-2">{L(t, v.text)}</p></div></Reveal>)}</div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">{a.values?.map((v, i) => <Reveal key={i} delay={i * 80}><div className="card p-7 text-center h-full">{v.icon && <span className="text-4xl">{v.icon}</span>}<h3 className="font-serif text-xl text-choco mt-3">{L(t, v.title)}</h3><p className="text-sm text-ink/60 mt-2">{L(t, v.text)}</p></div></Reveal>)}</div>
       <div className="text-center mt-12 flex flex-wrap gap-3 justify-center"><Link to="/shop" className="btn-primary">{t('تذوق الفرق', 'Taste the difference')}</Link><Link to="/blog?cat=stories" className="btn-outline">{t('كواليس المطبخ', 'Behind the scenes')}</Link></div>
     </section>
     <AboutContact />
@@ -116,12 +127,12 @@ export function Blog() {
     <section className="container-x py-12">
       <div className="flex flex-col md:flex-row gap-4 justify-between mb-10">
         <div className="flex gap-2 overflow-x-auto no-scrollbar">{[['all', 'الكل', 'All'], ...Object.entries(CATS).map(([k, [a, e]]) => [k, a, e])].map(([k, a, e]) => <button key={k} onClick={() => setSp(k === 'all' ? {} : { cat: k })} className={`shrink-0 px-5 py-2 rounded-full text-sm border transition ${cat === k ? 'bg-choco text-cream border-choco' : 'border-choco/20 hover:border-gold'}`}>{t(a, e)}</button>)}</div>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث في المدونة…', 'Search articles…')} className="input !rounded-full md:w-64 !py-2" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('ابحث في المدونة', 'Search articles')} placeholder={t('ابحث في المدونة…', 'Search articles…')} className="input !rounded-full md:w-64 !py-2" />
       </div>
       {loading ? <div className="grid md:grid-cols-3 gap-8"><Skeleton className="md:col-span-3 h-80" /><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-72" /></div> :
       !list.length ? <p className="text-center text-ink/50 py-16">{t('لا توجد مقالات', 'No articles found')}</p> : <>
         <Reveal><Link to={`/blog/${hero.slug}`} className="group card overflow-hidden grid md:grid-cols-2 mb-10">
-          <div className="overflow-hidden aspect-[4/3] md:aspect-auto"><Img src={hero.cover} alt={L(t, hero.title)} className="w-full h-full group-hover:scale-105 transition duration-700" /></div>
+          <div className="overflow-hidden aspect-[4/3] md:aspect-auto"><Img src={hero.cover} alt={L(t, hero.title)} className="w-full h-full group-hover:opacity-90 transition-opacity duration-700" /></div>
           <div className="p-8 md:p-12 flex flex-col justify-center"><p className="eyebrow">{t(...CATS[hero.category])} · {fmtDate(hero.publishedAt, lang)}</p><h2 className="font-serif text-3xl md:text-4xl text-choco mt-3 group-hover:text-gold transition">{L(t, hero.title)}</h2><p className="text-ink/60 mt-4 leading-relaxed">{L(t, hero.excerpt)}</p><span className="mt-6 text-sm text-choco border-b border-gold self-start pb-1">{t('اقرأ المقال', 'Read article')} <span className="rtl:rotate-180 inline-block">→</span></span></div>
         </Link></Reveal>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">{rest.map((p, i) => <Reveal key={p.slug} delay={i * 80}><PostCard p={p} /></Reveal>)}</div>
@@ -131,7 +142,7 @@ export function Blog() {
 }
 function PostCard({ p }) {
   const { t, lang } = useStore()
-  return <Link to={`/blog/${p.slug}`} className="group card overflow-hidden block h-full"><div className="overflow-hidden aspect-[4/3]"><Img src={p.cover} alt={L(t, p.title)} className="w-full h-full group-hover:scale-105 transition duration-700" /></div><div className="p-6"><p className="eyebrow !text-[10px]">{t(...(CATS[p.category] || CATS.stories))} · {fmtDate(p.publishedAt, lang)}</p><h3 className="font-serif text-xl text-choco mt-2 group-hover:text-gold transition">{L(t, p.title)}</h3><p className="text-sm text-ink/60 mt-2 line-clamp-2">{L(t, p.excerpt)}</p></div></Link>
+  return <Link to={`/blog/${p.slug}`} className="group card overflow-hidden block h-full"><div className="overflow-hidden aspect-[4/3]"><Img src={p.cover} alt={L(t, p.title)} className="w-full h-full group-hover:opacity-90 transition-opacity duration-700" /></div><div className="p-6"><p className="eyebrow !text-[10px]">{t(...(CATS[p.category] || CATS.stories))} · {fmtDate(p.publishedAt, lang)}</p><h3 className="font-serif text-xl text-choco mt-2 group-hover:text-gold transition">{L(t, p.title)}</h3><p className="text-sm text-ink/60 mt-2 line-clamp-2">{L(t, p.excerpt)}</p></div></Link>
 }
 
 export function Post() {
@@ -181,7 +192,7 @@ export function Contact() {
     setErrors(er); if (Object.keys(er).length) return
     setState('sending'); try { await api('/contact', { method: 'POST', body: f }); setState('sent') } catch (err) { setErrors(err.data?.fields || {}); setState(err.status === 429 ? 'limited' : 'error') }
   }
-  const wa = waLink(t('مرحباً مودا شوكليت 👋', 'Hi Moda Sweets 👋')); const tel = telLink()
+  const wa = waLink(t('مرحباً مودا شوكليت', 'Hi Moda Sweets')); const tel = telLink()
   const msg = { name: ['الاسم مطلوب', 'Name is required'], email: ['بريد غير صحيح', 'Invalid email'], phone: ['رقم موبايل غير صحيح', 'Invalid mobile'], message: ['اكتب ١٠ أحرف على الأقل', 'Write at least 10 characters'] }
   const field = (k, el) => <div>{el}{errors[k] && <p className="text-xs text-red-700 mt-1">{t(...msg[k])}</p>}</div>
   const cls = (k) => `input ${errors[k] ? '!border-red-400' : ''}`
@@ -199,10 +210,10 @@ export function Contact() {
         <form onSubmit={submit} noValidate className="card p-7 md:p-9 space-y-4">
           <h2 className="font-serif text-3xl text-choco">{t('أرسل رسالة', 'Send a message')}</h2>
           {state === 'sent' ? <div className="text-center py-14 animate-fadeUp"><div className="w-16 h-16 mx-auto rounded-full bg-choco text-gold grid place-items-center text-3xl">✓</div><p className="font-serif text-2xl text-choco mt-4">{t('تم إرسال رسالتك!', 'Message sent!')}</p><p className="text-sm text-ink/60 mt-2">{t('سنرد عليك خلال ٢٤ ساعة كحد أقصى.', 'We\'ll get back to you within 24 hours.')}</p><button type="button" onClick={() => { setState('idle'); setF({ ...f, message: '' }) }} className="btn-outline mt-6">{t('رسالة أخرى', 'Send another')}</button></div> : <>
-            <div className="grid sm:grid-cols-2 gap-4">{field('name', <input className={cls('name')} placeholder={t('الاسم *', 'Name *')} value={f.name} onChange={set('name')} autoComplete="name" />)}{field('phone', <input className={cls('phone')} dir="ltr" maxLength={11} placeholder={t('الموبايل (اختياري)', 'Mobile (optional)')} value={f.phone} onChange={set('phone')} autoComplete="tel" />)}</div>
-            {field('email', <input className={cls('email')} dir="ltr" type="email" placeholder={t('البريد الإلكتروني *', 'Email *')} value={f.email} onChange={set('email')} autoComplete="email" />)}
+            <div className="grid sm:grid-cols-2 gap-4">{field('name', <input className={cls('name')} aria-label={t('الاسم', 'Name')} placeholder={t('الاسم *', 'Name *')} value={f.name} onChange={set('name')} autoComplete="name" />)}{field('phone', <input className={cls('phone')} dir="ltr" maxLength={11} aria-label={t('الموبايل (اختياري)', 'Mobile (optional)')} placeholder={t('الموبايل (اختياري)', 'Mobile (optional)')} value={f.phone} onChange={set('phone')} autoComplete="tel" />)}</div>
+            {field('email', <input className={cls('email')} dir="ltr" type="email" aria-label={t('البريد الإلكتروني', 'Email')} placeholder={t('البريد الإلكتروني *', 'Email *')} value={f.email} onChange={set('email')} autoComplete="email" />)}
             <div className="flex flex-wrap gap-2">{TOPICS.map(([k, a, e]) => <button type="button" key={k} onClick={() => setF({ ...f, topic: k })} aria-pressed={f.topic === k} className={`px-4 py-1.5 rounded-full text-xs border transition ${f.topic === k ? 'bg-choco text-cream border-choco' : 'border-choco/20'}`}>{t(a, e)}</button>)}</div>
-            {field('message', <textarea rows="5" maxLength={2000} className={cls('message')} placeholder={t('رسالتك *', 'Your message *')} value={f.message} onChange={set('message')} />)}
+            {field('message', <textarea rows="5" maxLength={2000} className={cls('message')} aria-label={t('رسالتك', 'Your message')} placeholder={t('رسالتك *', 'Your message *')} value={f.message} onChange={set('message')} />)}
             <input tabIndex={-1} autoComplete="off" className="hidden" value={f.website} onChange={set('website')} aria-hidden="true" />
             {state === 'error' && <p className="text-sm text-red-700">{wa ? t('تعذر الإرسال. جرب واتساب.', 'Could not send. Try WhatsApp instead.') : t('تعذر الإرسال. حاول لاحقاً.', 'Could not send. Please try later.')}</p>}
             {state === 'limited' && <p className="text-sm text-red-700">{t('رسائل كثيرة، حاول لاحقاً.', 'Too many messages, try later.')}</p>}

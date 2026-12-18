@@ -55,6 +55,7 @@ const offerCheck = (o) => {
   if (o.startsAt && o.endsAt && new Date(o.endsAt) <= new Date(o.startsAt)) f.endsAt = 'before_start'
   return Object.keys(f).length ? f : null
 }
+const reviewSchema = { productId: S.str({ req: true, max: 60 }), name: S.str({ req: true, min: 2, max: 40 }), stars: S.num({ req: true, min: 1, max: 5, int: true }), comment: S.str({ req: true, min: 5, max: 600, text: true }), status: S.oneOf(['pending', 'approved', 'hidden']), createdAt: S.date() }
 const bundleSchema = { slug: S.slug(), season: S.oneOf(['ramadan', 'eid', 'all-year']), title: S.loc({ max: 100 }), description: S.loc({ max: 300, req: false, text: true }), image: S.url(), price: S.num({ min: 1, max: 100000, req: true }), compareAt: S.num({ min: 0, max: 100000 }), freeDelivery: S.bool(), stock: S.num({ min: 0, max: 100000, int: true }), startsAt: S.date(), endsAt: S.date(), active: S.bool(),
   items: S.arr(S.obj({ productId: S.str({ req: true, max: 60 }), qty: S.num({ min: 1, max: 500, int: true, req: true }) }), { max: 30 }) }
 
@@ -230,7 +231,22 @@ export const adminRoutes = {
   ...crud('bundles', 'bundles', bundleSchema, { idOf: (x) => 'b-' + x.slug, unique: 'slug' }),
 
   // ───── Reviews ─────
+  // The shop shows only approved reviews, and none are seeded: these come from real customers
+  // (submitted on a product page and approved here) or are typed in by the team.
   'GET /api/admin/reviews': guard(ADMIN, (req, url) => { const st = url.searchParams.get('status'); return [200, { items: db.filter('reviews', (r) => !st || r.status === st).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }] }),
+  'POST /api/admin/reviews': guard(ADMIN, async (req, url, p, { admin }) => {
+    const r = v(reviewSchema, await body(req)); if (!r.ok) return bad(r.fields)
+    if (!db.find('products', r.value.productId)) return bad({ productId: 'unknown_product' })
+    const item = db.upsert('reviews', { ...r.value, id: db.uid('r_'), userId: null, source: 'admin', createdAt: r.value.createdAt || now() })
+    audit(req, admin, 'review.create', item.id, null, item); return [201, { item }]
+  }),
+  'PUT /api/admin/reviews/:id': guard(ADMIN, async (req, url, id, { admin }) => {
+    const cur = db.find('reviews', id); if (!cur) return [404, { error: 'not_found' }]
+    const r = v(reviewSchema, { ...cur, ...(await body(req)) }); if (!r.ok) return bad(r.fields)
+    if (!db.find('products', r.value.productId)) return bad({ productId: 'unknown_product' })
+    const item = db.upsert('reviews', { ...cur, ...r.value, id })
+    audit(req, admin, 'review.update', id, cur, item); return [200, { item }]
+  }),
   'POST /api/admin/reviews/:id/approve': guard(ADMIN, (req, url, id, { admin }) => { const r = db.find('reviews', id); if (!r) return [404, { error: 'not_found' }]; db.upsert('reviews', { ...r, status: 'approved', moderatedAt: now() }); audit(req, admin, 'review.approve', id); return [200, { ok: true }] }),
   'DELETE /api/admin/reviews/:id': guard(ADMIN, (req, url, id, { admin }) => { const r = db.find('reviews', id); if (!r) return [404, { error: 'not_found' }]; db.remove('reviews', (x) => x.id === id); audit(req, admin, 'review.delete', id, r, null); return [200, { ok: true }] }),
 
@@ -306,6 +322,7 @@ export const adminRoutes = {
       phone: S.str({ max: 30, re: /^\+?[\d\s()-]{6,30}$/ }), whatsapp: S.str({ max: 15, re: /^\d{8,15}$/ }), email: S.str({ max: 120, re: EMAIL }),
       instapay: S.str({ max: 60, re: /^[A-Za-z0-9._@+-]{4,60}$/ }),   // "name@instapay" or the linked mobile number
       social: S.obj({ instagram: https, facebook: https, tiktok: https }), hours: S.loc({ max: 120, req: false }),
+      customersBase: S.num({ min: 0, max: 1000000, int: true }),
     }, await body(req))
     if (!r.ok) return bad(r.fields)
     const before = siteSettings(); const after = saveSiteSettings(r.value)
